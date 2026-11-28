@@ -23,6 +23,9 @@ class MobileAppController extends Controller
         'photo_before', 'photo_after', 'signature', 'installer', 'client_uuid',
     ];
 
+    // У Hooldus отдельными колонками ещё вид (вода/тепло), адрес и общий комментарий
+    private const MAINTENANCE_FIELDS = ['kind', 'address', 'comment'];
+
     /**
      * Первый экран приложения: объекты, на которых контора выставила задачи.
      *
@@ -100,7 +103,7 @@ class MobileAppController extends Controller
             ]);
 
             foreach (MobileReport::FILES as $field) {
-                $report->{$field} = $this->storeImage($request->input($field), $report->id, $field);
+                $report->{$field} = $this->storeImage($request->input($field), 'mobile_reports/' . $report->id, $field);
             }
             $report->save();
 
@@ -121,11 +124,19 @@ class MobileAppController extends Controller
             'comment' => ['nullable', 'string', 'max:2000'],
             'installer' => ['nullable', 'string', 'max:100'],
             'client_uuid' => ['nullable', 'string', 'max:64'],
+            // Форма после «вода / тепло + адрес» (приложение 1.2+); 1.1 этих полей не шлёт
+            'action_type' => ['nullable', Rule::in(array_keys(ObjectTask::ACTION_TYPES))],
+            'apartment' => ['nullable', 'string', 'max:50'],
+            'qr_id' => ['nullable', 'string', 'max:100'],
+            'last_reading' => ['nullable', 'string', 'max:50'],
         ], [
             'kind.*' => 'Vali vesi või soojus',
             'address.required' => 'Sisesta aadress',
             'address.max' => 'Aadress on liiga pikk',
             'comment.max' => 'Kommentaar on liiga pikk',
+            'action_type.*' => 'Vali toiming',
+            'apartment.max' => 'Korteri number on liiga pikk',
+            'qr_id.max' => 'QR-kood on liiga pikk',
         ]);
 
         if ($validator->fails()) {
@@ -137,18 +148,36 @@ class MobileAppController extends Controller
             return response()->json(['status' => 'ok', 'id' => $existing->id, 'duplicate' => true]);
         }
 
-        $maintenance = MaintenanceRequest::create([
-            'kind' => $request->input('kind'),
-            'address' => trim($request->input('address')),
-            'comment' => $request->input('comment') ?: null,
-            'installer' => $request->input('installer') ?: null,
-            'client_uuid' => $clientUuid,
-        ]);
+        $maintenance = DB::transaction(function () use ($request, $clientUuid) {
+            $data = collect($request->except(array_merge(self::MAIN_FIELDS, self::MAINTENANCE_FIELDS)))
+                ->filter(fn ($value) => is_scalar($value))
+                ->all();
+
+            $maintenance = MaintenanceRequest::create([
+                'kind' => $request->input('kind'),
+                'action_type' => $request->input('action_type') ?: null,
+                'address' => trim($request->input('address')),
+                'apartment' => $request->input('apartment') ?: null,
+                'qr_id' => $request->input('qr_id') ?: null,
+                'last_reading' => $request->input('last_reading') ?: null,
+                'data' => $data ?: null,
+                'comment' => $request->input('comment') ?: null,
+                'installer' => $request->input('installer') ?: null,
+                'client_uuid' => $clientUuid,
+            ]);
+
+            foreach (MaintenanceRequest::FILES as $field) {
+                $maintenance->{$field} = $this->storeImage($request->input($field), $maintenance->filesDirectory(), $field);
+            }
+            $maintenance->save();
+
+            return $maintenance;
+        });
 
         return response()->json(['status' => 'ok', 'id' => $maintenance->id]);
     }
 
-    private function storeImage(?string $base64, int $reportId, string $name): ?string
+    private function storeImage(?string $base64, string $directory, string $name): ?string
     {
         if (! $base64) {
             return null;
@@ -161,7 +190,7 @@ class MobileAppController extends Controller
             return null;
         }
 
-        $path = sprintf('mobile_reports/%d/%s.jpg', $reportId, $name);
+        $path = sprintf('%s/%s.jpg', $directory, $name);
         Storage::put($path, $binary);
 
         return $path;

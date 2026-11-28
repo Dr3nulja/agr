@@ -6,6 +6,7 @@ use App\Models\AgrObject;
 use App\Models\MaintenanceRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MaintenanceAndObjectListTest extends TestCase
@@ -38,6 +39,62 @@ class MaintenanceAndObjectListTest extends TestCase
         $item = MaintenanceRequest::first();
         $this->assertSame('Narva mnt 5, Tallinn', $item->address);
         $this->assertSame('Soojus', $item->kindLabel());
+    }
+
+    public function test_app_sends_full_maintenance_form_with_photos(): void
+    {
+        Storage::fake();
+        $jpeg = base64_encode("\xFF\xD8\xFF\xE0" . str_repeat('x', 32));
+
+        $response = $this->post('/insert_hooldus', [
+            'kind' => 'heat',
+            'address' => 'Narva mnt 5, Tallinn',
+            'installer' => 'Jaan Tamm',
+            'client_uuid' => 'c0ffee00-0000-4000-8000-0000000000bb',
+            'house_id' => '-1',
+            'device_type' => 'allocator',
+            'action_type' => 'replace',
+            'apartment' => '12',
+            'qr_id' => '61234567',
+            'radiator_type' => 'Paneel',
+            'radiator_width' => '600',
+            'dn_type' => '',
+            'apartment_comment' => 'Uks oli lukus',
+            'photo_after' => $jpeg,
+            'signature' => $jpeg,
+        ])->assertOk();
+        $this->assertSame('ok', $response->json('status'));
+
+        $item = MaintenanceRequest::first();
+        $this->assertSame('replace', $item->action_type);
+        $this->assertSame('12', $item->apartment);
+        $this->assertSame('61234567', $item->qr_id);
+        $this->assertSame('Paneel', $item->data['radiator_type']);
+        // Служебные поля и картинки не дублируются в data
+        foreach (['house_id', 'device_type', 'kind', 'address', 'installer', 'client_uuid', 'photo_after', 'signature'] as $key) {
+            $this->assertArrayNotHasKey($key, $item->data);
+        }
+        $this->assertNull($item->photo_before);
+        Storage::assertExists($item->photo_after);
+        Storage::assertExists($item->signature);
+
+        $fields = $item->fields();
+        $this->assertSame(['Radiaatori tüüp', 'Paneel'], $fields['radiator_type']);
+        // Тепло = распределитель: поля водомера не показываются
+        $this->assertArrayNotHasKey('dn_type', $fields);
+
+        $this->get('/hooldus/' . $item->id . '/signature')->assertRedirect('/login');
+        $session = $this->admin();
+        $this->withSession($session)->get('/hooldus/' . $item->id . '/signature')->assertOk();
+        $this->withSession($session)->get('/hooldus/' . $item->id . '/photo_before')->assertNotFound();
+
+        $this->withSession($session)->get('/hooldus')->assertOk()
+            ->assertSee('Vahetus · Krt 12 · QR: 61234567')
+            ->assertSee('Vaata andmeid ja pilte')
+            ->assertSee('Uks oli lukus');
+
+        $this->withSession($session)->delete('/hooldus/' . $item->id)->assertRedirect();
+        Storage::assertMissing($item->signature);
     }
 
     public function test_maintenance_requires_kind_and_address(): void

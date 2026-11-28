@@ -34,6 +34,18 @@
         .mt-btn-danger:hover { border-color: var(--danger); color: var(--danger); }
         .mt-empty { padding: 20px; text-align: center; background: var(--bg); border: 2px dashed var(--border); border-radius: 8px; color: var(--text-muted); }
         .mt-pagination { margin-top: 14px; display: flex; gap: 12px; align-items: center; }
+
+        /* Форма Hooldus (приложение 1.2+): поля, фото и подпись под строкой */
+        .mt-table tr:has(+ .mt-form-row) td { border-bottom: none; padding-bottom: 4px; }
+        .mt-form-row td { padding-top: 0; }
+        .mt-form > summary { cursor: pointer; color: var(--primary); font-size: 0.9rem; width: fit-content; }
+        .mt-form-body { padding: 10px 0 4px; }
+        .mt-images { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+        .mt-images figure { margin: 0; text-align: center; font-size: 0.8rem; color: var(--text-muted); }
+        .mt-images img { display: block; height: 140px; border-radius: 8px; border: 1px solid var(--border); background: white; margin-bottom: 4px; }
+        .mt-data { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; font-size: 0.9rem; margin: 0; }
+        .mt-data dt { color: var(--text-muted); font-size: 0.78rem; }
+        .mt-data dd { margin: 0 0 6px; word-break: break-word; }
     </style>
 @endsection
 
@@ -78,7 +90,18 @@
                             <tr class="{{ $item->done_at ? 'is-done' : '' }}">
                                 <td class="mt-muted">{{ $item->created_at?->format('d.m.Y H:i') }}</td>
                                 <td><span class="mt-badge mt-badge-{{ $item->kind }}">{{ $item->kind === 'water' ? '💧' : '🔥' }} {{ $item->kindLabel() }}</span></td>
-                                <td>{{ $item->address }}</td>
+                                <td>
+                                    {{ $item->address }}
+                                    @if($item->apartment || $item->qr_id || $item->action_type)
+                                        <div class="mt-muted">
+                                            {{ collect([
+                                                $item->actionLabel(),
+                                                $item->apartment ? 'Krt ' . $item->apartment : null,
+                                                $item->qr_id ? 'QR: ' . $item->qr_id : null,
+                                            ])->filter()->implode(' · ') }}
+                                        </div>
+                                    @endif
+                                </td>
                                 <td class="mt-comment">{{ $item->comment ?? '—' }}</td>
                                 <td>{{ $item->installer ?? '—' }}</td>
                                 <td>
@@ -102,6 +125,34 @@
                                     </td>
                                 @endif
                             </tr>
+                            @if($item->hasForm())
+                                <tr class="mt-form-row {{ $item->done_at ? 'is-done' : '' }}">
+                                    <td colspan="{{ $isAdmin ? 7 : 6 }}">
+                                        <details class="mt-form">
+                                            <summary>Vaata andmeid ja pilte</summary>
+                                            <div class="mt-form-body">
+                                                <div class="mt-images">
+                                                    @foreach(['photo_before' => 'Foto enne', 'photo_after' => 'Foto pärast', 'signature' => 'Allkiri'] as $file => $label)
+                                                        @if($item->{$file})
+                                                            <figure>
+                                                                <a href="{{ route('maintenance.file', [$item->id, $file]) }}" target="_blank">
+                                                                    <img src="{{ route('maintenance.file', [$item->id, $file]) }}" alt="{{ $label }}" loading="lazy">
+                                                                </a>
+                                                                {{ $label }}
+                                                            </figure>
+                                                        @endif
+                                                    @endforeach
+                                                </div>
+                                                <dl class="mt-data">
+                                                    @foreach($item->fields() as [$label, $value])
+                                                        <div><dt>{{ $label }}</dt><dd>{{ $value }}</dd></div>
+                                                    @endforeach
+                                                </dl>
+                                            </div>
+                                        </details>
+                                    </td>
+                                </tr>
+                            @endif
                         @endforeach
                     </tbody>
                 </table>

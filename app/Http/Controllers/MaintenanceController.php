@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\MaintenanceRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 /**
@@ -46,9 +47,25 @@ class MaintenanceController extends Controller
         return back()->with('success', $maintenance->done_at ? 'Märgitud tehtuks' : 'Märgitud avatuks');
     }
 
+    /**
+     * Фото/подпись Hooldus. Файлы не публичные: подписи владельцев — личные данные.
+     */
+    public function file($maintenance, string $file)
+    {
+        abort_unless(in_array($file, MaintenanceRequest::FILES, true), 404);
+
+        $maintenance = MaintenanceRequest::findOrFail($maintenance);
+        $path = $maintenance->{$file};
+
+        abort_unless($path && Storage::exists($path), 404);
+
+        return Storage::response($path);
+    }
+
     public function destroy($maintenance)
     {
         $maintenance = MaintenanceRequest::findOrFail($maintenance);
+        Storage::deleteDirectory($maintenance->filesDirectory());
         $maintenance->delete();
         $this->logAction(sprintf('Deleted maintenance #%d (%s)', $maintenance->id, $maintenance->address));
 
