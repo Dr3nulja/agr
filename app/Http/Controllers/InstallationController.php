@@ -146,7 +146,8 @@ class InstallationController extends Controller
             if ($withPhotos) {
                 $column = count($values) + 1;
                 foreach (array_keys(self::PHOTO_COLUMNS) as $file) {
-                    $thumb = $this->thumbnail($report->{$file}, $file === 'signature' ? 300 : 160);
+                    $path = $file === 'signature' ? $report->signatureSource()?->signature : $report->{$file};
+                    $thumb = $this->thumbnail($path, $file === 'signature' ? 300 : 160);
                     if ($thumb) {
                         $tempFiles[] = $thumb;
                         $drawing = new Drawing();
@@ -209,6 +210,9 @@ class InstallationController extends Controller
             ->when($filters['to'], fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
             ->orderBy('created_at')
             ->get();
+
+        // РџРѕРґРїРёСЃСЊ РѕРґРЅР° РЅР° РєРІР°СЂС‚РёСЂСѓ: РѕС‚С‡С‘С‚С‹ Р±РµР· РЅРµС‘ РїРѕРєР°Р·С‹РІР°СЋС‚ РїРѕРґРїРёСЃСЊ СЃРѕСЃРµРґРЅРµРіРѕ РѕС‚С‡С‘С‚Р° РєРІР°СЂС‚РёСЂС‹
+        MobileReport::attachApartmentSignatures($reports);
 
         $apartments = $reports
             ->groupBy(fn (MobileReport $report) => MobileReport::normalizeApartment($report->apartment))

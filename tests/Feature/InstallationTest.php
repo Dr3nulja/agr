@@ -160,6 +160,44 @@ class InstallationTest extends TestCase
         }
     }
 
+    public function test_one_signature_is_shown_for_the_whole_apartment(): void
+    {
+        // Приложение 1.4: подпись у одного прибора квартиры, остальные отчёты без неё
+        $signed = $this->report('1', 'allocator');
+        Storage::put('mobile_reports/' . $signed->id . '/signature.jpg', 'jpeg');
+        $signed->update(['signature' => 'mobile_reports/' . $signed->id . '/signature.jpg']);
+        $unsigned = $this->report('1');
+        $otherFlat = $this->report('2');
+        // Через 6 дней ещё та же подпись, через 8 — другой визит, подпись не подставляется
+        $sixDaysLater = $this->report('1');
+        $sixDaysLater->forceFill(['created_at' => $signed->created_at->copy()->addDays(6)])->save();
+        $eightDaysLater = $this->report('1');
+        $eightDaysLater->forceFill(['created_at' => $signed->created_at->copy()->addDays(8)])->save();
+
+        MobileReport::attachApartmentSignatures(collect([$signed, $unsigned, $otherFlat, $sixDaysLater, $eightDaysLater]));
+        $this->assertSame($signed->id, $sixDaysLater->signatureSource()?->id);
+        $this->assertNull($eightDaysLater->signatureSource());
+
+        $this->assertSame($signed->id, $signed->signatureSource()->id);
+        $this->assertFalse($signed->hasSharedSignature());
+        $this->assertSame($signed->id, $unsigned->signatureSource()->id);
+        $this->assertTrue($unsigned->hasSharedSignature());
+        $this->assertNull($otherFlat->signatureSource());
+
+        // Фильтр «только водомеры» прячет подписанный отчёт распределителя, но подпись квартиры видна
+        $signatureUrl = route('mobile-reports.file', [$signed->id, 'signature']);
+        $this->withSession($this->session)->get('/installations/' . $this->object->id . '?device=water_meter')
+            ->assertOk()
+            ->assertSee($signatureUrl, false)
+            ->assertSee('Allkiri (korteri,');
+        $this->withSession($this->session)->get('/installations/' . $this->object->id . '/print')
+            ->assertOk()
+            ->assertSee('Omaniku allkiri (korteri,');
+        $this->withSession($this->session)->get('/objects/' . $this->object->id)
+            ->assertOk()
+            ->assertSee($signatureUrl, false);
+    }
+
     public function test_installation_routes_redirect_guests_to_login(): void
     {
         foreach (['/installations', '/installations/1', '/installations/1/print', '/installations/1/export.xlsx'] as $route) {

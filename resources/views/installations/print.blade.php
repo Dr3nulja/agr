@@ -99,14 +99,20 @@
                         @endif
 
                         <div class="images">
-                            @foreach(['photo_before' => 'Foto enne', 'photo_after' => 'Foto pärast', 'signature' => 'Omaniku allkiri'] as $file => $label)
+                            @foreach(['photo_before' => 'Foto enne', 'photo_after' => 'Foto pärast'] as $file => $label)
                                 @if($report->{$file})
                                     <figure>
-                                        <img src="{{ route('mobile-reports.file', [$report->id, $file]) }}" alt="{{ $label }}" class="{{ $file === 'signature' ? 'signature' : '' }}">
+                                        <img src="{{ route('mobile-reports.file', [$report->id, $file]) }}" alt="{{ $label }}">
                                         {{ $label }}
                                     </figure>
                                 @endif
                             @endforeach
+                            @if($signed = $report->signatureSource())
+                                <figure>
+                                    <img src="{{ route('mobile-reports.file', [$signed->id, 'signature']) }}" alt="Omaniku allkiri" class="signature">
+                                    {{ $report->hasSharedSignature() ? 'Omaniku allkiri (korteri, ' . $signed->created_at?->format('d.m.Y') . ')' : 'Omaniku allkiri' }}
+                                </figure>
+                            @endif
                         </div>
                     </div>
                 @endforeach

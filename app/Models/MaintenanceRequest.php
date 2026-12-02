@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SharesApartmentSignature;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 /**
  * Hooldus: заявка на обслуживание из мобильного приложения.
@@ -10,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class MaintenanceRequest extends Model
 {
+    use SharesApartmentSignature;
+
     public const KINDS = [
         'water' => 'Vesi',
         'heat' => 'Soojus',
@@ -57,6 +62,20 @@ class MaintenanceRequest extends Model
         return $this->action_type ? (ObjectTask::ACTION_TYPES[$this->action_type] ?? $this->action_type) : null;
     }
 
+    // У Hooldus нет объекта из списка: квартира определяется адресом, вписанным вручную
+    public function apartmentSignatureKey(): ?string
+    {
+        $apartment = self::normalizeSignatureApartment($this->apartment);
+        $address = mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $this->address)));
+
+        return $apartment === null || $address === '' ? null : $address . '|' . $apartment;
+    }
+
+    protected static function scopeSignatureCandidates(Builder $query, Collection $records): void
+    {
+        $query->whereIn('address', $records->pluck('address')->unique()->values());
+    }
+
     public function filesDirectory(): string
     {
         return 'maintenance/' . $this->id;
@@ -68,7 +87,7 @@ class MaintenanceRequest extends Model
     public function hasForm(): bool
     {
         return $this->apartment || $this->qr_id || $this->photo_before || $this->photo_after
-            || $this->signature || ! empty($this->data);
+            || $this->signatureSource() || ! empty($this->data);
     }
 
     /**

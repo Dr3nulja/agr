@@ -2,14 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SharesApartmentSignature;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 
 /**
  * Отчёт монтажника из мобильного приложения (одна квартира / один прибор)
  */
 class MobileReport extends Model
 {
+    use SharesApartmentSignature;
+
     public const FILES = ['photo_before', 'photo_after', 'signature'];
 
     protected $table = 'mobile_reports';
@@ -32,6 +37,18 @@ class MobileReport extends Model
     protected $casts = [
         'data' => 'array',
     ];
+
+    public function apartmentSignatureKey(): ?string
+    {
+        $apartment = self::normalizeSignatureApartment($this->apartment);
+
+        return $apartment === null ? null : $this->object_id . '|' . $apartment;
+    }
+
+    protected static function scopeSignatureCandidates(Builder $query, Collection $records): void
+    {
+        $query->whereIn('object_id', $records->pluck('object_id')->unique()->values());
+    }
 
     public function object(): BelongsTo
     {

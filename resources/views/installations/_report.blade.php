@@ -10,16 +10,17 @@
     </div>
 
     <div class="inst-report-images">
-        @foreach(['photo_before' => 'Foto enne', 'photo_after' => 'Foto pärast', 'signature' => 'Allkiri'] as $file => $label)
+        @foreach(['photo_before' => 'Foto enne', 'photo_after' => 'Foto pärast'] as $file => $label)
             @if($report->{$file})
                 <figure>
                     <a href="{{ route('mobile-reports.file', [$report->id, $file]) }}" target="_blank">
-                        <img src="{{ route('mobile-reports.file', [$report->id, $file]) }}" alt="{{ $label }}" loading="lazy" class="{{ $file === 'signature' ? 'is-signature' : '' }}">
+                        <img src="{{ route('mobile-reports.file', [$report->id, $file]) }}" alt="{{ $label }}" loading="lazy">
                     </a>
                     <figcaption>{{ $label }}</figcaption>
                 </figure>
             @endif
         @endforeach
+        @include('mobile-reports._signature', ['record' => $report, 'route' => 'mobile-reports.file', 'class' => 'is-signature', 'caption' => 'figcaption'])
     </div>
 
     @php($fields = $report->fields())

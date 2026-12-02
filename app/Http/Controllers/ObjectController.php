@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AgrObject;
+use App\Models\MobileReport;
 use App\Models\SimCard;
 use App\Services\Legacy\LegacyObjectsService;
 use App\Services\Legacy\ObjectTablesProvisioner;
@@ -260,7 +261,7 @@ class ObjectController extends Controller
                 ->sortByDesc('date')->values()->all(),
             'tasks' => $item->tasks->sortBy('id')->values(),
             'simCards' => $item->simCards->keyBy('slot'),
-            'mobileReports' => $item->mobileReports()->latest('id')->get(),
+            'mobileReports' => tap($item->mobileReports()->latest('id')->get(), fn ($reports) => MobileReport::attachApartmentSignatures($reports)),
             'legacyErrorCounts' => $errorCounts,
             'commands' => $legacyObjectsService->getCommandOptions((int) $item->dtype),
             'model' => $item,

@@ -28,8 +28,12 @@ class MaintenanceController extends Controller
             $query->whereNotNull('done_at');
         }
 
+        $requests = $query->paginate(50)->withQueryString();
+        // РџРѕРґРїРёСЃСЊ РѕРґРЅР° РЅР° РєРІР°СЂС‚РёСЂСѓ (Р°РґСЂРµСЃ + РєРІР°СЂС‚РёСЂР°): Р·Р°РїРёСЃРё Р±РµР· РЅРµС‘ РїРѕРєР°Р·С‹РІР°СЋС‚ РѕР±С‰СѓСЋ
+        MaintenanceRequest::attachApartmentSignatures($requests->getCollection());
+
         return view('maintenance.index', [
-            'requests' => $query->paginate(50)->withQueryString(),
+            'requests' => $requests,
             'kind' => $kind,
             'state' => $state,
             'openCount' => MaintenanceRequest::whereNull('done_at')->count(),

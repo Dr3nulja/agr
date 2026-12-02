@@ -132,7 +132,7 @@
                                             <summary>Vaata andmeid ja pilte</summary>
                                             <div class="mt-form-body">
                                                 <div class="mt-images">
-                                                    @foreach(['photo_before' => 'Foto enne', 'photo_after' => 'Foto pärast', 'signature' => 'Allkiri'] as $file => $label)
+                                                    @foreach(['photo_before' => 'Foto enne', 'photo_after' => 'Foto pärast'] as $file => $label)
                                                         @if($item->{$file})
                                                             <figure>
                                                                 <a href="{{ route('maintenance.file', [$item->id, $file]) }}" target="_blank">
@@ -142,6 +142,7 @@
                                                             </figure>
                                                         @endif
                                                     @endforeach
+                                                    @include('mobile-reports._signature', ['record' => $item, 'route' => 'maintenance.file'])
                                                 </div>
                                                 <dl class="mt-data">
                                                     @foreach($item->fields() as [$label, $value])

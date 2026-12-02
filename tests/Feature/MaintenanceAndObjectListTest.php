@@ -122,6 +122,23 @@ class MaintenanceAndObjectListTest extends TestCase
         $this->withSession($session)->get('/hooldus?state=done')->assertOk()->assertSee('Pärnu mnt 1');
     }
 
+    public function test_maintenance_shows_apartment_signature_from_same_address(): void
+    {
+        $session = $this->admin();
+        $signed = MaintenanceRequest::create(['kind' => 'heat', 'address' => 'Pärnu mnt 1', 'apartment' => '5', 'signature' => 'maintenance/1/signature.jpg']);
+        $unsigned = MaintenanceRequest::create(['kind' => 'water', 'address' => 'pärnu mnt 1', 'apartment' => '5', 'qr_id' => 'W1']);
+        $otherAddress = MaintenanceRequest::create(['kind' => 'water', 'address' => 'Tartu mnt 2', 'apartment' => '5', 'qr_id' => 'W2']);
+
+        MaintenanceRequest::attachApartmentSignatures(collect([$unsigned, $otherAddress]));
+        $this->assertSame($signed->id, $unsigned->signatureSource()->id);
+        $this->assertNull($otherAddress->signatureSource());
+
+        $this->withSession($session)->get('/hooldus')
+            ->assertOk()
+            ->assertSee(route('maintenance.file', [$signed->id, 'signature']), false)
+            ->assertSee('Allkiri (korteri,');
+    }
+
     public function test_object_list_loads_next_rows_on_scroll(): void
     {
         for ($i = 1; $i <= 31; $i++) {

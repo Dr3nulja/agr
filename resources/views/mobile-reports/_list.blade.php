@@ -31,7 +31,7 @@
         </summary>
         <div class="report-body">
             <div class="report-images">
-                @foreach(['photo_before' => 'Foto enne', 'photo_after' => 'Foto pärast', 'signature' => 'Allkiri'] as $file => $label)
+                @foreach(['photo_before' => 'Foto enne', 'photo_after' => 'Foto pärast'] as $file => $label)
                     @if($report->{$file})
                         <figure>
                             <a href="{{ route('mobile-reports.file', [$report->id, $file]) }}" target="_blank">
@@ -41,6 +41,7 @@
                         </figure>
                     @endif
                 @endforeach
+                @include('mobile-reports._signature', ['record' => $report, 'route' => 'mobile-reports.file'])
             </div>
 
             <dl class="report-data">
