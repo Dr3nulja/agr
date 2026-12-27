@@ -25,6 +25,8 @@
         .mt-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 500; white-space: nowrap; }
         .mt-badge-water { background: oklch(0.94 0.04 240); color: oklch(0.42 0.14 240); }
         .mt-badge-heat { background: oklch(0.95 0.06 50); color: oklch(0.48 0.15 40); }
+        .mt-badge-seals { background: oklch(0.94 0.03 300); color: oklch(0.42 0.12 300); }
+        .mt-badge-thermostat { background: oklch(0.95 0.05 150); color: oklch(0.42 0.12 150); }
         .mt-comment { white-space: pre-line; max-width: 420px; }
         .mt-muted { color: var(--text-muted); font-size: 0.85rem; }
         .mt-actions { white-space: nowrap; width: 1%; }
@@ -63,9 +65,9 @@
                 <a href="{{ route('maintenance.index', array_filter(['state' => $value, 'kind' => $kind])) }}" class="mt-chip {{ $state === $value ? 'is-active' : '' }}">{{ $label }}</a>
             @endforeach
             <span class="mt-sep"></span>
-            <a href="{{ route('maintenance.index', ['state' => $state]) }}" class="mt-chip {{ isset(\App\Models\MaintenanceRequest::KINDS[$kind]) ? '' : 'is-active' }}">Vesi ja soojus</a>
+            <a href="{{ route('maintenance.index', ['state' => $state]) }}" class="mt-chip {{ isset(\App\Models\MaintenanceRequest::KINDS[$kind]) ? '' : 'is-active' }}">Kõik liigid</a>
             @foreach(\App\Models\MaintenanceRequest::KINDS as $value => $label)
-                <a href="{{ route('maintenance.index', ['state' => $state, 'kind' => $value]) }}" class="mt-chip {{ $kind === $value ? 'is-active' : '' }}">{{ $value === 'water' ? '💧' : '🔥' }} {{ $label }}</a>
+                <a href="{{ route('maintenance.index', ['state' => $state, 'kind' => $value]) }}" class="mt-chip {{ $kind === $value ? 'is-active' : '' }}">{{ \App\Models\MaintenanceRequest::KIND_ICONS[$value] ?? '' }} {{ $label }}</a>
             @endforeach
         </div>
 
@@ -89,7 +91,7 @@
                         @foreach($requests as $item)
                             <tr class="{{ $item->done_at ? 'is-done' : '' }}">
                                 <td class="mt-muted">{{ $item->created_at?->format('d.m.Y H:i') }}</td>
-                                <td><span class="mt-badge mt-badge-{{ $item->kind }}">{{ $item->kind === 'water' ? '💧' : '🔥' }} {{ $item->kindLabel() }}</span></td>
+                                <td><span class="mt-badge mt-badge-{{ $item->kind }}">{{ $item->kindIcon() }} {{ $item->kindLabel() }}</span></td>
                                 <td>
                                     {{ $item->address }}
                                     @if($item->apartment || $item->qr_id || $item->action_type)
@@ -132,7 +134,7 @@
                                             <summary>Vaata andmeid ja pilte</summary>
                                             <div class="mt-form-body">
                                                 <div class="mt-images">
-                                                    @foreach(['photo_before' => 'Foto enne', 'photo_after' => 'Foto pärast'] as $file => $label)
+                                                    @foreach(['photo_before' => 'Foto enne', 'photo_after' => $item->photo_before ? 'Foto pärast' : 'Foto'] as $file => $label)
                                                         @if($item->{$file})
                                                             <figure>
                                                                 <a href="{{ route('maintenance.file', [$item->id, $file]) }}" target="_blank">

@@ -97,11 +97,61 @@ class MaintenanceAndObjectListTest extends TestCase
         Storage::assertMissing($item->signature);
     }
 
+    public function test_app_sends_short_maintenance_form_for_seals(): void
+    {
+        Storage::fake();
+        $jpeg = base64_encode("\xFF\xD8\xFF\xE0" . str_repeat('x', 32));
+
+        $response = $this->post('/insert_hooldus', [
+            'kind' => 'seals',
+            'address' => 'Narva mnt 5, Tallinn',
+            'installer' => 'Jaan Tamm',
+            'client_uuid' => 'c0ffee00-0000-4000-8000-0000000000cc',
+            'apartment' => '7',
+            'comment' => 'Plomm oli maha kistud, panin uue',
+            'photo_before' => '',
+            'photo_after' => $jpeg,
+            'signature' => $jpeg,
+        ])->assertOk();
+        $this->assertSame('ok', $response->json('status'));
+
+        $item = MaintenanceRequest::first();
+        $this->assertSame('Plommid', $item->kindLabel());
+        $this->assertSame('🔒', $item->kindIcon());
+        $this->assertSame('7', $item->apartment);
+        $this->assertSame('Plomm oli maha kistud, panin uue', $item->comment);
+        $this->assertNull($item->photo_before);
+        Storage::assertExists($item->photo_after);
+        Storage::assertExists($item->signature);
+        // Без вида прибора нет полей формы установки
+        $this->assertSame([], $item->fields());
+
+        $this->post('/insert_hooldus', [
+            'kind' => 'thermostat',
+            'address' => 'Narva mnt 5, Tallinn',
+            'apartment' => '8',
+            'comment' => 'Termostaat ei reguleerinud',
+            'client_uuid' => 'c0ffee00-0000-4000-8000-0000000000dd',
+        ])->assertOk();
+
+        $session = $this->admin();
+        $this->withSession($session)->get('/hooldus')->assertOk()
+            ->assertSee('🔒 Plommid')
+            ->assertSee('🌡️ Termostaat')
+            ->assertSee('Kõik liigid')
+            ->assertSee('Plomm oli maha kistud, panin uue')
+            ->assertSee('Krt 7')
+            ->assertDontSee('Foto pärast');
+        $this->withSession($session)->get('/hooldus?kind=thermostat')->assertOk()
+            ->assertSee('Termostaat ei reguleerinud')
+            ->assertDontSee('Plomm oli maha kistud');
+    }
+
     public function test_maintenance_requires_kind_and_address(): void
     {
         $this->post('/insert_hooldus', ['kind' => 'gas', 'address' => ''])
             ->assertStatus(422)
-            ->assertJsonPath('errors.kind.0', 'Vali vesi või soojus')
+            ->assertJsonPath('errors.kind.0', 'Vali, mida hooldad')
             ->assertJsonPath('errors.address.0', 'Sisesta aadress');
     }
 

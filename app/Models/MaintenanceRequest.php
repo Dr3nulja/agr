@@ -9,7 +9,8 @@ use Illuminate\Support\Collection;
 
 /**
  * Hooldus: заявка на обслуживание из мобильного приложения.
- * Вода или тепло + адрес вручную, дальше (с версии 1.2) — та же форма, что при установке.
+ * Вид + адрес вручную. Вода и тепло (с версии 1.2) — та же форма, что при установке;
+ * пломбы и термостат (с 1.6) — короткая: квартира, причина, одно фото, подпись.
  */
 class MaintenanceRequest extends Model
 {
@@ -18,6 +19,15 @@ class MaintenanceRequest extends Model
     public const KINDS = [
         'water' => 'Vesi',
         'heat' => 'Soojus',
+        'seals' => 'Plommid',
+        'thermostat' => 'Termostaat',
+    ];
+
+    public const KIND_ICONS = [
+        'water' => '💧',
+        'heat' => '🔥',
+        'seals' => '🔒',
+        'thermostat' => '🌡️',
     ];
 
     // Вода — водомер, тепло — распределитель: от этого зависят поля формы
@@ -55,6 +65,11 @@ class MaintenanceRequest extends Model
     public function kindLabel(): string
     {
         return self::KINDS[$this->kind] ?? $this->kind;
+    }
+
+    public function kindIcon(): string
+    {
+        return self::KIND_ICONS[$this->kind] ?? '';
     }
 
     public function actionLabel(): ?string

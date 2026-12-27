@@ -130,7 +130,7 @@ class MobileAppController extends Controller
             'qr_id' => ['nullable', 'string', 'max:100'],
             'last_reading' => ['nullable', 'string', 'max:50'],
         ], [
-            'kind.*' => 'Vali vesi või soojus',
+            'kind.*' => 'Vali, mida hooldad',
             'address.required' => 'Sisesta aadress',
             'address.max' => 'Aadress on liiga pikk',
             'comment.max' => 'Kommentaar on liiga pikk',
