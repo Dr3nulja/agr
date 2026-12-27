@@ -75,7 +75,7 @@ class InstallationTest extends TestCase
     public function test_report_fields_have_labels_and_skip_other_device_fields(): void
     {
         $water = $this->report('1');
-        $allocator = $this->report('2', 'allocator', ['radiator_type' => 'Malm']);
+        $allocator = $this->report('2', 'allocator', ['radiator_type' => 'Malm', 'new_reading' => '0']);
 
         $fields = collect($water->fields())->map(fn ($field) => $field[1])->all();
         $this->assertSame('Soe vesi', $fields['water_type']);
@@ -88,6 +88,7 @@ class InstallationTest extends TestCase
         $this->assertSame(['Radiaatori tüüp', 'Malm'], $allocatorFields['radiator_type']);
         $this->assertArrayNotHasKey('dn_type', $allocatorFields);
         $this->assertArrayNotHasKey('last_reading', $allocatorFields);
+        $this->assertSame(['Uue seadme näit', '0'], $allocatorFields['new_reading']);
     }
 
     public function test_index_shows_progress_against_flat_list(): void

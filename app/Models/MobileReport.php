@@ -75,6 +75,8 @@ class MobileReport extends Model
         'apartment' => ['Korter', null],
         'qr_id' => ['QR-kood', null],
         'last_reading' => ['Viimane näit enne vahetust', 'water_meter'],
+        // С версии 1.6: показание нового прибора при установке и замене (водомер и распределитель)
+        'new_reading' => ['Uue seadme näit', null],
         'dn_type' => ['Toru tüüp', 'water_meter'],
         'water_type' => ['Vee tüüp', 'water_meter'],
         'size' => ['Suurus', 'water_meter'],
