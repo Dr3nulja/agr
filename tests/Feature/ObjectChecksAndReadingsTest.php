@@ -153,12 +153,12 @@ class ObjectChecksAndReadingsTest extends TestCase
 
         $this->withSession($session)->get('/objects?manager[]=2&manager[]=3')
             ->assertSee('KAT maja')->assertSee('REG maja')->assertDontSee('NAT maja')
-            ->assertSee('<td class="company-cell">Prem</td>', false)->assertSee('<td class="company-cell">AGR</td>', false);
+            ->assertSee('Paigaldaja: Prem · Haldur: KAT')->assertSee('Paigaldaja: AGR · Haldur: REG');
 
         // В фильтре «Paigaldaja» — две отдельные компании
         $this->withSession($session)->get('/objects')
-            ->assertSee('<option value="1" >AGR</option>', false)
-            ->assertSee('<option value="2" >Prem</option>', false);
+            ->assertSee('Paigaldaja: AGR</option>', false)
+            ->assertSee('Paigaldaja: Prem</option>', false);
 
         $this->withSession($session)->get('/objects?company=2')
             ->assertSee('KAT maja')->assertDontSee('REG maja')->assertDontSee('NAT maja');

@@ -10,6 +10,8 @@ class AgrObject extends Model
     // Компания-установщик: в списках, фильтре и отчётах (логотип) — отдельно
     public const COMPANIES = [1 => 'AGR', 2 => 'Prem'];
 
+    public const SYSTEMS = [1 => 'Apator', 2 => 'Siemens', 3 => 'Elekter', 4 => 'LoRa'];
+
     public const MANAGERS = [1 => 'IRA', 2 => 'KAT', 3 => 'REG', 4 => 'NAT'];
 
     // Состояние сдачи данных: ничего / вода сдана, тепло ещё нет / сдано всё (selDate)
@@ -134,6 +136,45 @@ class AgrObject extends Model
         }
 
         return $this->water_checked_at ? self::CHECK_WATER : self::CHECK_NONE;
+    }
+
+    /**
+     * Вторая строка в списке объектов: город и описание в одну строку
+     */
+    public function listSubtitle(): string
+    {
+        $description = preg_replace('/\s*\R\s*/u', ' · ', trim((string) $this->Description)) ?? '';
+
+        return implode(' · ', array_filter([
+            trim((string) $this->City),
+            $description,
+            (int) $this->status === 2 ? 'mitteaktiivne' : '',
+        ], fn ($part) => $part !== ''));
+    }
+
+    /**
+     * Давность связи: [тон good|warn|bad, текст]. $minutes — сколько прошло, null — связи не было
+     */
+    public static function connectionAge(?int $minutes): array
+    {
+        if ($minutes === null) {
+            return ['bad', 'pole olnud'];
+        }
+
+        $minutes = max(0, $minutes);
+        $days = intdiv($minutes, 1440);
+
+        return match (true) {
+            $minutes < 1 => ['good', 'äsja'],
+            $minutes < 60 => ['good', $minutes . ' min tagasi'],
+            $days < 1 => ['good', intdiv($minutes, 60) . ' h tagasi'],
+            default => [$days < 7 ? 'warn' : 'bad', $days . ($days === 1 ? ' päev tagasi' : ' päeva tagasi')],
+        };
+    }
+
+    public static function systemName($dtype): string
+    {
+        return self::SYSTEMS[(int) $dtype] ?? (string) $dtype;
     }
 
     /**

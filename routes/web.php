@@ -35,6 +35,9 @@ Route::middleware(['check.session', 'log.action'])->group(function () {
     
     // Управление объектами
     Route::get('/objects', [ObjectController::class, 'index'])->name('objects.index');
+    // Действия с выбранными в списке; POST и для выгрузки — id может быть много для адресной строки
+    Route::post('/objects/bulk-check', [ObjectController::class, 'bulkCheck'])->name('objects.bulk-check')->middleware('admin.only');
+    Route::post('/objects/bulk-export', [ObjectController::class, 'bulkExport'])->name('objects.bulk-export')->middleware('admin.only');
     Route::get('/objects/create', [ObjectController::class, 'create'])->name('objects.create')->middleware('admin.only');
     Route::post('/objects', [ObjectController::class, 'store'])->name('objects.store')->middleware('admin.only');
     Route::get('/objects/{object}/devices/upload', [ObjectsController::class, 'showDeviceUpload'])->name('objects.devices.upload')->middleware('admin.only');

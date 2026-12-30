@@ -4,275 +4,99 @@
 
 @section('extra-styles')
     <style>
-        .filter-section {
-            background: var(--surface);
-            border-radius: 16px;
-            padding: 16px;
-            box-shadow: 0 2px 10px -2px oklch(0 0 0 / 0.06);
-            margin-bottom: 16px;
-        }
+        .ob-head { display: flex; align-items: flex-end; gap: 24px; margin-bottom: 14px; }
+        .ob-head h1 { margin: 0; font-size: 1.75rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
+        .ob-head p { margin: 2px 0 0; color: var(--text-muted); font-size: 0.88rem; }
+        .ob-title { flex: 1; min-width: 0; }
 
-        .filter-group {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            align-items: center;
-        }
+        .ob-progress { width: 404px; max-width: 100%; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; font-size: 0.82rem; }
+        .ob-progress-top { display: flex; justify-content: space-between; gap: 12px; font-weight: 500; }
+        .ob-mono, .ob-progress-top span:last-child { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 500; }
+        .ob-bar { display: flex; height: 8px; margin: 9px 0; border-radius: 4px; background: #e5e8ef; overflow: hidden; }
+        .ob-bar i { display: block; }
+        .ob-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+        .ob-legend a { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); text-decoration: none; font-size: 0.78rem; }
+        .ob-legend a:hover, .ob-legend a[aria-current] { color: var(--text); text-decoration: underline; }
+        .ob-legend i { width: 8px; height: 8px; border-radius: 2px; }
 
-        .filter-chips {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-            align-items: center;
-        }
+        .ob-new { flex: none; padding: 12px 20px; border-radius: 999px; background: var(--brand); color: white; font-size: 0.88rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+        .ob-new:hover { filter: brightness(0.93); }
 
-        .chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 6px 12px;
-            border-radius: 999px;
-            background: var(--primary-grad);
-            color: white;
-            font-size: 0.9rem;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
+        .ob-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 2px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+        .ob-tabs::-webkit-scrollbar { display: none; }
+        .ob-tabs a { flex: none; padding: 10px 14px; margin-bottom: 0; border-bottom: 2px solid transparent; color: var(--text-muted); font-size: 0.88rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
+        .ob-tabs a:hover { color: var(--text); }
+        .ob-tabs a[aria-current] { color: var(--text); font-weight: 600; border-bottom-color: var(--brand); }
+        .ob-tabs b { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 500; }
+        .ob-tabs b.is-warn { color: #a85b08; }
+        .ob-tabs b.is-bad { color: #c02631; }
 
-        .chip:hover {
-            opacity: 0.9;
-        }
+        .ob-filters { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+        .ob-search { position: relative; flex: 1; min-width: 180px; }
+        .ob-search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+        .ob-search input, .ob-filters select { height: 42px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.86rem; }
+        .ob-search input { width: 100%; padding: 0 14px 0 38px; }
+        .ob-filters select { padding: 0 10px; cursor: pointer; }
+        .ob-search input:focus-visible, .ob-filters select:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+        .ob-managers { display: inline-flex; gap: 2px; height: 42px; padding: 4px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
+        .ob-managers label { position: relative; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 8px; color: var(--text-muted); font-size: 0.82rem; font-weight: 500; cursor: pointer; }
+        .ob-managers label:hover { color: var(--text); }
+        .ob-managers input { position: absolute; opacity: 0; width: 100%; height: 100%; inset: 0; margin: 0; cursor: pointer; }
+        .ob-managers label:has(input:checked) { background: var(--brand-soft); color: var(--brand-text); }
+        .ob-managers label:has(input:focus-visible) { outline: 2px solid var(--brand); }
+        .ob-reset { padding: 8px 6px; color: var(--brand-text); font-size: 0.82rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
+        .ob-reset:hover { text-decoration: underline; }
 
-        .chip.inactive {
-            background: oklch(0.7 0.01 270);
-        }
+        .ob-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+        .ob-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+        .ob-table th { padding: 13px 12px; background: var(--bg); border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 0.78rem; font-weight: 500; text-align: left; white-space: nowrap; }
+        .ob-table th:first-child { border-top-left-radius: 13px; }
+        .ob-table th:last-child { border-top-right-radius: 13px; }
+        .ob-table td { height: 58px; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
+        .ob-table tbody tr:last-child td { border-bottom: 0; }
+        .ob-table tbody tr:hover td { background: oklch(0.985 0.006 254); }
+        .ob-table tbody tr:last-child:hover td:first-child { border-bottom-left-radius: 13px; }
+        .ob-table tbody tr:last-child:hover td:last-child { border-bottom-right-radius: 13px; }
+        .ob-table tbody tr:has(.ob-check:checked) td { background: oklch(0.965 0.02 254); }
+        .ob-table th.ob-pick, .ob-table td.ob-pick { width: 56px; padding-left: 20px; }
+        .ob-table input[type="checkbox"] { width: 16px; height: 16px; margin: 0; vertical-align: middle; accent-color: var(--brand); cursor: pointer; }
+        .ob-table .ob-devices { text-align: right; padding-right: 22px; }
+        .ob-table td.ob-devices { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+        .ob-table td.ob-actions { padding-right: 16px; text-align: right; }
 
-        .status-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 4px 11px;
-            border-radius: 999px;
-            font-size: 0.8rem;
-            font-weight: 500;
-            border: 1px solid transparent;
-        }
+        .ob-name a { display: block; color: var(--text); text-decoration: none; }
+        .ob-name strong, .ob-name span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ob-name strong { font-weight: 500; font-size: 0.9rem; }
+        .ob-name span { margin-top: 2px; color: var(--text-muted); font-size: 0.77rem; }
+        .ob-name a:hover strong { color: var(--brand-text); }
 
-        .status-pill.is-active {
-            background: oklch(0.95 0.05 155);
-            color: oklch(0.4 0.1 155);
-            border-color: oklch(0.75 0.1 155);
-        }
+        .ob-age { white-space: nowrap; }
+        .ob-age::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #109f5d; }
+        .ob-age.is-warn { color: #9a5206; }
+        .ob-age.is-warn::before { background: #e8891c; }
+        .ob-age.is-bad { color: #b8212c; }
+        .ob-age.is-bad::before { background: #d92d2d; }
+        .ob-system { white-space: nowrap; }
+        .ob-kinds { font-size: 0.78rem; }
 
-        .status-pill.is-inactive {
-            background: oklch(0.95 0.01 270);
-            color: var(--text-muted);
-            border-color: var(--border);
-        }
+        .ob-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #ebeef5; color: #5b6170; font-size: 0.78rem; font-weight: 500; white-space: nowrap; }
+        .ob-pill.is-done { background: #caf8db; color: #0c5f36; }
+        .ob-pill.is-water { background: #cdeafe; color: #0b4f85; }
+        .ob-tag { display: inline-block; margin: 1px 2px 1px 0; padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 500; white-space: nowrap; }
+        .ob-tag.is-error { background: #ffe1de; color: #a11d26; }
+        .ob-tag.is-water { background: #dcefff; color: #0b4f85; }
+        .ob-tag.is-heat { background: #ffecc4; color: #7d4a05; }
 
-        /* Два чека: вода сдана — синий, сдано всё — зелёный */
-        .status-pill.is-water {
-            background: oklch(0.94 0.05 240);
-            color: oklch(0.42 0.13 254);
-            border-color: oklch(0.75 0.1 254);
-        }
+        .ob-table tr.is-off .ob-name strong, .ob-table tr.is-off td { color: var(--text-muted); }
 
-        .status-pill.is-checked {
-            background: oklch(0.94 0.06 155);
-            color: oklch(0.4 0.12 155);
-            border-color: oklch(0.78 0.1 155);
-        }
-
-        .manager-filter {
-            display: inline-flex;
-            gap: 4px;
-            align-items: center;
-            padding: 4px 6px;
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            background: var(--surface);
-        }
-
-        .manager-filter label {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 3px 8px;
-            border-radius: 999px;
-            font-size: 0.85rem;
-            cursor: pointer;
-        }
-
-        .manager-filter label:has(input:checked) {
-            background: oklch(0.94 0.05 254);
-            color: oklch(0.42 0.13 254);
-        }
-
-        .status-pill.is-unchecked {
-            background: oklch(0.95 0.01 270);
-            color: var(--text-faint);
-            border-color: var(--border);
-        }
-
-        .chip-close {
-            font-weight: bold;
-            margin-left: 4px;
-        }
-
-        .objects-table {
-            background: var(--surface);
-            border-radius: 16px;
-            box-shadow: 0 2px 10px -2px oklch(0 0 0 / 0.06);
-            overflow: visible;
-        }
-
-        .table-responsive {
-            overflow-x: auto;
-            overflow-y: visible;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        thead {
-            background: var(--bg);
-            border-bottom: 2px solid var(--border);
-        }
-
-        th {
-            padding: 12px 14px;
-            text-align: left;
-            font-weight: 500;
-            font-size: 0.9rem;
-            color: var(--text-muted);
-            white-space: nowrap;
-        }
-
-        tbody tr {
-            border-bottom: 1px solid var(--border);
-            transition: all 0.2s;
-        }
-
-        tbody tr:hover {
-            background: var(--bg);
-        }
-
-        tbody tr.inactive-row {
-            background: #fef3c7;
-        }
-
-        tbody tr.inactive-row:hover {
-            background: #fde68a;
-        }
-
-        tbody tr.selected-row {
-            background: #d1fae5;
-        }
-
-        tbody tr.selected-row.inactive-row {
-            background: #fcd38c;
-        }
-
-        tbody tr.water-row {
-            background: #e0ecff;
-        }
-
-        td {
-            padding: 12px 14px;
-            font-size: 0.95rem;
-        }
-
-        .address-cell {
-            font-weight: 500;
-            color: var(--text);
-            max-width: 180px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .city-cell {
-            color: var(--text-muted);
-            max-width: 150px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .description-cell {
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            max-width: 400px;
-            white-space: pre-wrap; /* preserve newlines and wrap long lines */
-            word-wrap: break-word;
-            overflow: visible;
-            line-height: 1.45;
-            margin: 0;
-        }
-
-        .errors-cell {
-            font-weight: 500;
-            text-align: center;
-        }
-
-        .error-icon {
-            display: inline-block;
-            width: 24px;
-            height: 24px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.8rem;
-            margin-right: 4px;
-        }
-
-        .error-icon.water {
-            background: #dbeafe;
-            color: #0369a1;
-        }
-
-        .error-icon.warning {
-            background: #fed7aa;
-            color: #ea580c;
-        }
-
-        .error-icon.danger {
-            background: #fee2e2;
-            color: #dc2626;
-        }
-
-        .fw-cell {
-            font-family: 'IBM Plex Mono', ui-monospace, monospace;
-            font-size: 0.85rem;
-            color: var(--text-muted);
-        }
-
-        .row-actions {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .view-btn {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            padding: 6px 12px;
-            border-radius: 6px;
-            font-size: 0.9rem;
-            color: var(--primary);
-            text-decoration: none;
-            font-weight: 500;
-            white-space: nowrap;
-            transition: all 0.2s;
-        }
-
-        .view-btn:hover {
-            border-color: var(--primary);
-        }
+        .ob-bulk { position: sticky; bottom: 16px; z-index: 50; display: flex; align-items: center; gap: 8px; margin-top: 16px; padding: 10px 16px; border-radius: 12px; background: #1b1f2a; color: white; font-size: 0.86rem; box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.5); }
+        .ob-bulk[hidden] { display: none; }
+        .ob-bulk strong { flex: 1; font-weight: 600; }
+        .ob-bulk button { padding: 9px 15px; border-radius: 999px; border: 1px solid transparent; background: none; color: white; font: inherit; font-size: 0.82rem; font-weight: 500; cursor: pointer; }
+        .ob-bulk button.is-main { background: #0b8a4c; font-weight: 600; }
+        .ob-bulk button.is-line { border-color: #4b5163; }
+        .ob-bulk button:hover { filter: brightness(1.12); background-color: #2b3040; }
+        .ob-bulk button.is-main:hover { background: #0b8a4c; }
 
         .action-menu {
             position: relative;
@@ -303,7 +127,7 @@
             border: 1px solid var(--border);
             border-radius: 8px;
             box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
-            min-width: 200px;
+            min-width: 240px;
             z-index: 9999;
             display: none;
             margin-top: 4px;
@@ -332,7 +156,9 @@
             background: none;
             width: 100%;
             text-align: left;
-            font-size: 0.9rem;
+            font-family: inherit;
+            font-size: 0.86rem;
+            white-space: nowrap;
             transition: all 0.2s;
             border-bottom: 1px solid var(--border);
         }
@@ -387,219 +213,160 @@
             opacity: 0.6;
         }
 
-        .header-section {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
+
+        .ob-card .menu-btn { width: 36px; height: 36px; padding: 0; border-radius: 10px; background: var(--surface); color: var(--text); }
+        .ob-card .menu-dropdown { text-align: left; }
+
+        @media (max-width: 1000px) {
+            .ob-filters { flex-wrap: wrap; }
+            .ob-search { flex-basis: 100%; }
         }
 
-        .header-section h2 {
-            margin: 0;
-        }
+        /* Телефон и узкий экран: строки — карточки, без прокрутки вбок */
+        @media (max-width: 860px) {
+            .ob-head { flex-wrap: wrap; align-items: center; gap: 12px; }
+            .ob-head h1 { font-size: 1.4rem; }
+            .ob-progress { order: 3; width: 100%; }
+            .ob-new { padding: 10px 16px; }
+            .ob-tabs a { padding: 9px 11px; }
+            .ob-filters { gap: 8px; margin-bottom: 12px; }
+            .ob-filters select { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+            .ob-managers { flex: 1 1 100%; }
+            .ob-managers label { flex: 1; justify-content: center; }
+            .ob-reset { flex-basis: 100%; text-align: center; padding: 2px; }
 
-        .create-btn {
-            padding: 10px 18px;
-            border-radius: 999px;
-            border: 0;
-            background: var(--primary-grad);
-            color: white;
-            font-weight: 500;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            transition: opacity 0.2s;
-            box-shadow: 0 6px 16px -4px oklch(0.62 0.19 270 / 0.4);
-        }
+            .ob-card { border: 0; background: none; }
+            .ob-table, .ob-table tbody { display: block; }
+            .ob-table thead { display: none; }
+            .ob-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+            .ob-table tbody tr:has(.ob-check:checked) { background: oklch(0.965 0.02 254); }
+            .ob-table td, .ob-table tbody tr td.ob-pick, .ob-table td.ob-actions, .ob-table .ob-devices { width: auto; height: auto; padding: 0; border: 0; font-size: 0.8rem; background: none !important; }
+            .ob-table .ob-pick { order: 1; }
+            .ob-table .ob-name { order: 2; flex: 1 1 0; min-width: 0; }
+            .ob-table .ob-actions { order: 3; }
+            .ob-table tbody tr::after { content: ''; order: 4; flex-basis: 100%; height: 0; }
+            .ob-table .ob-link { order: 5; }
+            .ob-table .ob-system { order: 6; color: var(--text-muted); }
+            .ob-table .ob-devices { order: 7; color: var(--text-muted); }
+            .ob-table .ob-devices::after { content: ' seadet'; font-family: 'Sora', system-ui, sans-serif; }
+            .ob-table .ob-state { order: 8; }
+            .ob-table .ob-errors { order: 9; }
+            .ob-table tr.is-off .ob-link, .ob-table tr.is-off .ob-errors { display: none; }
+            .ob-table .ob-check { width: 20px; height: 20px; }
 
-        .create-btn:hover {
-            opacity: 0.9;
-        }
-
-        /* Телефон: строки объектов — компактные карточки во всю ширину, без прокрутки вбок.
-           1) адрес + Vaata / ⋯   2) город · система · фирма · seadmeid · FW
-           3) описание в одну строку   4) статус, esitatud, ошибки */
-        @media (max-width: 700px) {
-            .header-section h2 { font-size: 1.3rem; }
-            .header-section p { font-size: 0.85rem; }
-
-            /* Сводка и фильтры — плотнее, чтобы список начинался на первом экране */
-            .filter-section { padding: 10px; border-radius: 14px; margin-bottom: 8px; }
-            .filter-section .chip { padding: 4px 10px; font-size: 0.78rem; }
-            .filter-section .filter-group > div { gap: 6px !important; }
-            .filter-group { width: 100%; }
-            .filter-chips { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; width: 100%; }
-            .filter-chips .filter-input { width: 100%; min-width: 0; padding: 7px 8px !important; }
-            .filter-chips input[name="search"] { grid-column: 1 / -1; }
-            .filter-chips .manager-filter { grid-column: 1 / -1; justify-content: space-between; }
-            .filter-chips > button.chip { grid-column: 1 / -1; justify-content: center; padding: 8px; }
-
-            .objects-table { background: none; box-shadow: none; }
-            .table-responsive { overflow: visible; }
-            .objects-table table,
-            .objects-table tbody { display: block; }
-            .objects-table thead { display: none; }
-
-            .objects-table tbody tr {
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                gap: 4px 6px;
-                padding: 10px 12px;
-                margin-bottom: 8px;
-                border: 1px solid var(--border);
-                border-radius: 14px;
-                box-shadow: 0 1px 4px -2px oklch(0 0 0 / 0.08);
-            }
-
-            .objects-table tbody tr:not(.inactive-row):not(.selected-row):not(.water-row) { background: var(--surface); }
-
-            .objects-table tbody tr::before { content: ''; order: 3; flex-basis: 100%; height: 0; }
-
-            .objects-table td { padding: 0; font-size: 0.8rem; max-width: none; }
-
-            .objects-table .address-cell { order: 1; flex: 1 1 0; min-width: 0; font-size: 1rem; font-weight: 600; }
-            .objects-table .actions-cell { order: 2; flex: none; }
-            .objects-table .view-btn { padding: 5px 10px; font-size: 0.82rem; border-radius: 8px; }
-            .objects-table .menu-btn { padding: 5px 10px; border-radius: 8px; }
-
-            .objects-table .city-cell { order: 4; color: var(--text-muted); }
-            .objects-table .system-cell { order: 5; color: var(--text-muted); white-space: nowrap; }
-            .objects-table .company-cell { order: 6; color: var(--text-muted); }
-            .objects-table .devices-cell { order: 7; color: var(--text-muted); white-space: nowrap; }
-            .objects-table .fw-cell { order: 8; font-size: 0.75rem; white-space: nowrap; }
-            .objects-table .system-cell::before,
-            .objects-table .company-cell::before,
-            .objects-table .devices-cell::before { content: '· '; }
-            .objects-table .devices-cell::after { content: ' seadet'; }
-            .objects-table .fw-cell::before { content: '· FW '; font-family: 'Sora', system-ui, sans-serif; }
-
-            .objects-table .description-cell {
-                order: 9;
-                flex-basis: 100%;
-                font-size: 0.78rem;
-                white-space: normal;
-                display: -webkit-box;
-                -webkit-line-clamp: 1;
-                -webkit-box-orient: vertical;
-                overflow: hidden;
-            }
-            .objects-table .description-cell br { display: none; }
-
-            .objects-table .status-cell { order: 10; }
-            .objects-table .checked-cell { order: 11; }
-            .objects-table .status-pill { font-size: 0.72rem; padding: 2px 8px; }
-            .objects-table .errors-cell { order: 12; margin-left: auto; display: flex; gap: 4px; }
-            .objects-table .error-icon { width: 22px; height: 22px; margin: 0; font-size: 0.72rem; }
+            .ob-bulk { bottom: 8px; flex-wrap: wrap; padding: 10px 12px; }
+            .ob-bulk strong { flex-basis: 100%; }
         }
     </style>
 @endsection
 
+@php
+    $isAdmin = session('user')->role == 1;
+    $filters = array_filter(request()->only(['search', 'company', 'dtype', 'manager']), fn ($value) => $value !== null && $value !== '' && $value !== []);
+    $tabUrl = fn (string $name) => route('objects.index', $filters + ($name === 'all' ? [] : ['tab' => $name]));
+    $share = fn (int $count) => $summary['all'] ? round($count / $summary['all'] * 100, 2) : 0;
+@endphp
+
 @section('content')
-    <div class="header-section">
-        <div>
-            <h2>🏠 Objektid</h2>
-            <p style="color: var(--text-muted); margin-top: 4px;">Näidatakse <span id="shownCount">{{ $objects->count() }}</span> / {{ $objects->total() }} objekti</p>
+    <div class="ob-head">
+        <div class="ob-title">
+            <h1>Objektid</h1>
+            <p>{{ $objects->total() }} objekti · näidatakse <span id="shownCount">{{ $objects->count() }}</span></p>
         </div>
-        @if(session('user')->role == 1)
-            <a href="{{ route('objects.create') }}" class="create-btn">+ Lisa objekt</a>
-        @endif
-    </div>
-    <div class="filter-section" style="margin-bottom: 8px;">
-        <div class="filter-group" style="justify-content: space-between; gap: 16px;">
-            <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
-                <div class="chip" style="background: #2563eb;">Kokku {{ $summary['total'] }}</div>
-                <div class="chip" style="background: #16a34a;">Aktiivsed {{ $summary['active'] }}</div>
-                <div class="chip inactive" style="background: #f97316;">Mitteaktiivsed {{ $summary['inactive'] }}</div>
-                <div class="chip" style="background: #3b82f6;">💧 Vesi {{ $summary['water'] }}</div>
-                <div class="chip" style="background: #16a34a;">✓ Kõik esitatud {{ $summary['checked'] }}</div>
-                <div class="chip inactive" style="background: #64748b;">Esitamata {{ $summary['unchecked'] }}</div>
+
+        <div class="ob-progress">
+            <div class="ob-progress-top"><span>{{ $month }} esitamine</span><span>{{ $summary['submitted'] }} / {{ $summary['all'] }}</span></div>
+            <div class="ob-bar" aria-hidden="true">
+                <i style="width: {{ $share($summary['submitted']) }}%; background: #109f5d;"></i>
+                <i style="width: {{ $share($summary['water']) }}%; background: #2698de;"></i>
+            </div>
+            <div class="ob-legend">
+                <a href="{{ $tabUrl('submitted') }}" @if($tab === 'submitted') aria-current="page" @endif><i style="background: #109f5d;"></i>Kõik {{ $summary['submitted'] }}</a>
+                <a href="{{ $tabUrl('water') }}" @if($tab === 'water') aria-current="page" @endif><i style="background: #2698de;"></i>Vesi {{ $summary['water'] }}</a>
+                <a href="{{ $tabUrl('unsubmitted') }}" @if($tab === 'unsubmitted') aria-current="page" @endif><i style="background: #c9cdd8;"></i>Esitamata {{ $summary['unsubmitted'] }}</a>
             </div>
         </div>
+
+        @if($isAdmin)
+            <a href="{{ route('objects.create') }}" class="ob-new">+ Lisa objekt</a>
+        @endif
     </div>
 
-    <div class="filter-section">
-        <div class="filter-group">
-            <form method="get" action="{{ route('objects.index') }}" class="filter-chips" id="filterForm">
-                <input type="text" name="search" class="filter-input" placeholder="Otsi aadressi, linna..." value="{{ request('search') }}" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem;">
+    <nav class="ob-tabs" aria-label="Objektide vaated">
+        @foreach(['all' => 'Kõik', 'active' => 'Aktiivsed', 'offline' => 'Ühenduseta', 'errors' => 'Vigadega', 'unsubmitted' => 'Esitamata', 'inactive' => 'Mitteaktiivsed'] as $name => $label)
+            <a href="{{ $tabUrl($name) }}" @if($tab === $name) aria-current="page" @endif>{{ $label }} <b class="{{ $summary[$name] ? ['offline' => 'is-warn', 'errors' => 'is-bad'][$name] ?? '' : '' }}">{{ $summary[$name] }}</b></a>
+        @endforeach
+    </nav>
 
-                <select name="company" class="filter-input" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem;">
-                    <option value="">Kõik paigaldajad</option>
-                    @foreach($companyOptions as $company => $companyLabel)
-                        <option value="{{ $company }}" {{ (string) request('company') === (string) $company ? 'selected' : '' }}>{{ $companyLabel }}</option>
-                    @endforeach
-                </select>
-
-                <select name="status" class="filter-input" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem;">
-                    <option value="">Kõik staatused</option>
-                    <option value="1" {{ request('status') == 1 ? 'selected' : '' }}>Ainult aktiivsed</option>
-                    <option value="2" {{ request('status') == 2 ? 'selected' : '' }}>Ainult mitteaktiivsed</option>
-                </select>
-
-                <select name="dtype" class="filter-input" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem;">
-                    <option value="">Kõik süsteemid</option>
-                    <option value="1" {{ request('dtype') == 1 ? 'selected' : '' }}>Apator</option>
-                    <option value="2" {{ request('dtype') == 2 ? 'selected' : '' }}>Siemens</option>
-                    <option value="3" {{ request('dtype') == 3 ? 'selected' : '' }}>⚡ Elekter</option>
-                    <option value="4" {{ request('dtype') == 4 ? 'selected' : '' }}>📡 LoRa</option>
-                </select>
-
-                <select name="checked" class="filter-input" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem;">
-                    <option value="">Esitamine: kõik</option>
-                    <option value="checked" {{ request('checked') === 'checked' ? 'selected' : '' }}>✓ Kõik esitatud</option>
-                    <option value="water" {{ request('checked') === 'water' ? 'selected' : '' }}>💧 Vesi esitatud</option>
-                    <option value="unchecked" {{ request('checked') === 'unchecked' ? 'selected' : '' }}>Esitamata</option>
-                </select>
-
-                <div class="manager-filter" title="Haldur">
-                    @foreach(\App\Models\AgrObject::MANAGERS as $managerId => $managerName)
-                        <label><input type="checkbox" name="manager[]" value="{{ $managerId }}" @checked(in_array($managerId, array_map('intval', (array) request('manager', [])), true))> {{ $managerName }}</label>
-                    @endforeach
-                </div>
-
-                <button type="submit" class="chip">🔍 Filtreeri</button>
-            </form>
-
-            @if(request()->anyFilled(['search', 'status', 'dtype', 'company', 'checked', 'manager']))
-                <a href="{{ route('objects.index') }}" class="chip" style="background: #94a3b8;">✕ Lähtesta</a>
-            @endif
+    {{-- Списки и менеджеры применяются сразу, поиск — по Enter --}}
+    <form method="get" action="{{ route('objects.index') }}" class="ob-filters" id="filterForm">
+        @if($tab !== 'all')<input type="hidden" name="tab" value="{{ $tab }}">@endif
+        <div class="ob-search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <input type="search" name="search" placeholder="Otsi aadressi, linna või ID-d" aria-label="Otsi aadressi, linna või ID-d" value="{{ request('search') }}">
         </div>
-    </div>
+        <select name="company" aria-label="Paigaldaja">
+            <option value="">Paigaldaja: kõik</option>
+            @foreach($companyOptions as $company => $companyLabel)
+                <option value="{{ $company }}" @selected((string) request('company') === (string) $company)>Paigaldaja: {{ $companyLabel }}</option>
+            @endforeach
+        </select>
+        <select name="dtype" aria-label="Süsteem">
+            <option value="">Süsteem: kõik</option>
+            @foreach(\App\Models\AgrObject::SYSTEMS as $dtype => $system)
+                <option value="{{ $dtype }}" @selected((string) request('dtype') === (string) $dtype)>Süsteem: {{ $system }}</option>
+            @endforeach
+        </select>
+        <div class="ob-managers" role="group" aria-label="Haldur">
+            @foreach(\App\Models\AgrObject::MANAGERS as $managerId => $managerName)
+                <label><input type="checkbox" name="manager[]" value="{{ $managerId }}" @checked(in_array($managerId, $managers, true))>{{ $managerName }}</label>
+            @endforeach
+        </div>
+        @if($filters !== [])
+            <a href="{{ route('objects.index', $tab === 'all' ? [] : ['tab' => $tab]) }}" class="ob-reset">Lähtesta filtrid</a>
+        @endif
+    </form>
 
     @include('partials.flash')
 
     @if($objects->count() > 0)
-        <div class="objects-table">
-            <div class="table-responsive">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Aadress</th>
-                            <th>Linn</th>
-                            <th>Kirjeldus</th>
-                            <th>Staatus</th>
-                        <th>Paigaldaja</th>
-                        <th>Süsteem</th>
-                        <th>Esitatud</th>
-                        <th>Seadmeid</th>
-                        <th style="text-align: center;">Vead</th>
-                        <th>FW</th>
-                        <th style="width: 50px;"></th>
-                        </tr>
-                    </thead>
-                    <tbody id="objectRows">
-                        @include('objects._rows', ['objects' => $objects])
-                    </tbody>
-                </table>
-            </div>
+        <div class="ob-card">
+            <table class="ob-table">
+                <thead>
+                    <tr>
+                        @if($isAdmin)
+                            <th class="ob-pick"><input type="checkbox" id="pickAll" aria-label="Vali kõik nähtavad"></th>
+                        @endif
+                        <th>Objekt</th>
+                        <th style="width: 15%;">Ühendus</th>
+                        <th style="width: 12%;">Süsteem</th>
+                        <th style="width: 8%;" class="ob-devices">Seadmeid</th>
+                        <th style="width: 13%;">Esitamine</th>
+                        <th style="width: 16%;">Vead</th>
+                        <th style="width: 64px;"></th>
+                    </tr>
+                </thead>
+                <tbody id="objectRows">
+                    @include('objects._rows', ['objects' => $objects])
+                </tbody>
+            </table>
 
             {{-- Один длинный список: следующая порция подгружается при прокрутке до конца --}}
             <div class="load-more" id="loadMore" data-next="{{ $objects->nextPageUrl() }}" @if(! $objects->hasMorePages()) hidden @endif>
                 <button type="button" class="load-more-btn" id="loadMoreBtn">Näita veel</button>
             </div>
         </div>
+
+        @if($isAdmin)
+            <form method="post" class="ob-bulk" id="bulkBar" hidden>
+                @csrf
+                <span id="bulkIds" hidden></span>
+                <strong aria-live="polite">Valitud <span id="bulkCount">0</span></strong>
+                <button type="submit" class="is-main" formaction="{{ route('objects.bulk-check') }}" data-confirm>Märgi esitatuks</button>
+                <button type="submit" class="is-line" formaction="{{ route('objects.bulk-export') }}">Eksport</button>
+                <button type="button" id="bulkClear">Tühista</button>
+            </form>
+        @endif
     @else
         <div class="empty-state">
             <div class="empty-icon">📭</div>
@@ -667,6 +434,7 @@
                     if (!response.ok) throw new Error('HTTP ' + response.status);
                     const data = await response.json();
                     rows.insertAdjacentHTML('beforeend', data.html);
+                    if (window.updatePicked) window.updatePicked();
                     shown.textContent = rows.querySelectorAll(':scope > tr').length;
                     box.dataset.next = data.next || '';
                     box.hidden = !data.next;
@@ -710,6 +478,62 @@
                     if (entries.some(entry => entry.isIntersecting)) loadWhileVisible();
                 }, { rootMargin: '400px' }).observe(box);
             }
+        })();
+
+        // Фильтры применяются сразу после выбора
+        document.getElementById('filterForm').addEventListener('change', function (event) {
+            if (event.target.name !== 'search') this.requestSubmit();
+        });
+        // Пустые поля в адрес не пишем
+        document.getElementById('filterForm').addEventListener('formdata', function (event) {
+            [...event.formData.entries()].forEach(([name, value]) => { if (value === '') event.formData.delete(name); });
+        });
+
+        // Выбор строк галочками и действия с выбранными
+        (function () {
+            const bar = document.getElementById('bulkBar');
+            const all = document.getElementById('pickAll');
+            const rows = document.getElementById('objectRows');
+            if (!bar) return;
+            const boxes = () => [...rows.querySelectorAll('.ob-check')];
+            const picked = () => boxes().filter(box => box.checked);
+
+            window.updatePicked = function () {
+                const count = picked().length;
+                bar.hidden = count === 0;
+                document.getElementById('bulkCount').textContent = count + (count === 1 ? ' objekt' : ' objekti');
+                all.checked = count > 0 && count === boxes().length;
+                all.indeterminate = count > 0 && !all.checked;
+            };
+
+            rows.addEventListener('change', window.updatePicked);
+            all.addEventListener('change', () => {
+                boxes().forEach(box => { box.checked = all.checked; });
+                window.updatePicked();
+            });
+            document.getElementById('bulkClear').addEventListener('click', () => {
+                boxes().forEach(box => { box.checked = false; });
+                window.updatePicked();
+            });
+            bar.addEventListener('submit', event => {
+                const ids = picked().map(box => box.value);
+                if (event.submitter && event.submitter.hasAttribute('data-confirm')
+                    && !confirm('Märkida järgmine samm (vesi / kõik) esitatuks: ' + document.getElementById('bulkCount').textContent + '?')) {
+                    event.preventDefault();
+                    return;
+                }
+                const holder = document.getElementById('bulkIds');
+                holder.textContent = '';
+                ids.forEach(id => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'ids[]';
+                    input.value = id;
+                    holder.append(input);
+                });
+            });
+            // После «Назад» браузер может вернуть отмеченные галочки
+            window.addEventListener('pageshow', window.updatePicked);
         })();
 
         function deleteObject(id) {

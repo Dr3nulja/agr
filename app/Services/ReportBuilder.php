@@ -236,6 +236,56 @@ class ReportBuilder
     }
 
     /**
+     * Список объектов (выбранные на странице «Objektid»). $stats — ObjectListStats::for()
+     */
+    public function objectList(iterable $objects, array $stats): Spreadsheet
+    {
+        [$spreadsheet, $sheet] = $this->newSheet();
+        $sheet->setTitle('Objektid');
+        $sheet->fromArray(['ID', 'Aadress', 'Linn', 'Kirjeldus', 'Staatus', 'Paigaldaja', 'Haldur', 'Süsteem', 'Vesi / soojus', 'Seadmeid', 'Viimane ühendus', 'Esitamine', 'Vead', 'Vesi: vanad andmed', 'Soojus: vanad andmed', 'FW']);
+
+        $row = 1;
+        foreach ($objects as $object) {
+            $row++;
+            $data = $stats[(int) $object->id];
+            $kinds = implode(' + ', array_filter([$data['water'] ? 'vesi' : '', $data['heat'] ? 'soojus' : '']));
+            $values = [
+                'B' => $object->address,
+                'C' => $object->City,
+                'D' => $object->Description,
+                'E' => (int) $object->status === 1 ? 'Aktiivne' : 'Mitteaktiivne',
+                'F' => AgrObject::companyDisplayName($object->Company),
+                'G' => AgrObject::managerName($object->manager),
+                'H' => AgrObject::systemName($object->dtype),
+                'I' => $kinds,
+                'L' => [AgrObject::CHECK_ALL => 'Kõik esitatud', AgrObject::CHECK_WATER => 'Vesi esitatud', AgrObject::CHECK_NONE => 'Esitamata'][$object->checkState()],
+                'P' => $object->ver,
+            ];
+            // Текст — явно строкой: описание может начинаться с «=»
+            foreach ($values as $column => $value) {
+                $sheet->setCellValueExplicit($column . $row, (string) $value, DataType::TYPE_STRING);
+            }
+            $sheet->setCellValue('A' . $row, (int) $object->id);
+            $sheet->setCellValue('J' . $row, $data['devices'] ?? (int) $object->Devqtty);
+            if ($object->lastSession) {
+                $sheet->setCellValue('K' . $row, Date::PHPToExcel($object->lastSession));
+            }
+            $sheet->setCellValue('M' . $row, $data['errors']);
+            $sheet->setCellValue('N' . $row, $data['water_errors']);
+            $sheet->setCellValue('O' . $row, $data['heat_errors']);
+        }
+
+        $sheet->getStyle('A1:P1')->getFont()->setBold(true);
+        $sheet->getStyle('A1:P' . $row)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getStyle('A1:P' . $row)->getAlignment()->setVertical(Alignment::VERTICAL_TOP)->setWrapText(true);
+        $sheet->getStyle('K2:K' . max(2, $row))->getNumberFormat()->setFormatCode('dd.mm.yyyy hh:mm');
+        $sheet->freezePane('A2');
+        self::setWidths($sheet, ['A' => 7, 'B' => 28, 'C' => 14, 'D' => 40, 'E' => 14, 'F' => 11, 'G' => 9, 'H' => 10, 'I' => 14, 'J' => 10, 'K' => 17, 'L' => 14, 'M' => 8, 'N' => 13, 'O' => 13, 'P' => 9]);
+
+        return $spreadsheet;
+    }
+
+    /**
      * Номер прибора цветом типа: külm vesi — синий, soe vesi — красный, jaotur — оранжевый
      */
     public static function colorDevice(Worksheet $sheet, string $cell, int $devtype): void

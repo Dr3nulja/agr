@@ -9,6 +9,7 @@ use App\Services\Legacy\LegacyObjectsService;
 use App\Services\Legacy\ObjectTablesProvisioner;
 use App\Mail\ObjectReportMail;
 use App\Services\ObjectCheckService;
+use App\Services\ObjectListStats;
 use App\Services\ReadingsService;
 use App\Services\ReportBuilder;
 use App\Services\SimCardService;
@@ -21,16 +22,25 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class ObjectController extends Controller
 {
+    // Активный дом без связи больше суток (или связи не было вовсе)
+    private const OFFLINE_SQL = '(status = 1 AND (lastSession IS NULL OR lastSession < DATE_SUB(NOW(), INTERVAL 1 DAY)))';
+
+    // Вкладки списка; submitted и water — из блока «… esitamine»
+    private const TABS = ['all', 'active', 'offline', 'errors', 'unsubmitted', 'inactive', 'submitted', 'water'];
+
+    private const MONTHS_GENITIVE = [1 => 'Jaanuari', 'Veebruari', 'Märtsi', 'Aprilli', 'Mai', 'Juuni', 'Juuli', 'Augusti', 'Septembri', 'Oktoobri', 'Novembri', 'Detsembri'];
+
     /**
      * Список всех объектов
      */
-    public function index(Request $request, LegacyObjectsService $legacyObjectsService, ReadingsService $readings)
+    public function index(Request $request, ObjectListStats $stats)
     {
-        $query = AgrObject::query();
+        // Поиск и фильтры; счётчики на вкладках считаются по ним же
+        $base = AgrObject::query()->where('status', '>', 0);
 
         // Фильтрация по компании / установщику: AGR (1) и Prem (2) — отдельно
-        if ($request->input('company') !== null && $request->company !== '') {
-            $query->where('Company', (int) $request->company);
+        if ($request->filled('company')) {
+            $base->where('Company', (int) $request->company);
         }
 
         // Фильтрация по менеджеру: IRA / KAT / REG / NAT, можно несколько
@@ -39,48 +49,56 @@ class ObjectController extends Controller
             array_keys(AgrObject::MANAGERS)
         ));
         if ($managers !== []) {
-            $query->whereIn('manager', $managers);
+            $base->whereIn('manager', $managers);
         }
 
         // Фильтрация по типу системы
-        if ($request->input('dtype') !== null && $request->dtype !== '') {
-            $query->where('dtype', $request->dtype);
+        if ($request->filled('dtype')) {
+            $base->where('dtype', $request->dtype);
         }
 
-        // Фильтрация по статусу активности
-        $query->where('status', '>', 0);
-        if ($request->input('status') !== null && $request->status !== '') {
-            $query->where('status', (int) $request->status);
-        }
-
-        // Фильтрация по проверке / подтверждению
-        if ($request->input('checked') !== null && $request->checked !== '') {
-            if ($request->checked === 'checked') {
-                $query->whereNotNull('selDate');
-            } elseif ($request->checked === 'water') {
-                $query->whereNull('selDate')->whereNotNull('water_checked_at');
-            } elseif ($request->checked === 'unchecked') {
-                $query->whereNull('selDate')->whereNull('water_checked_at');
-            }
-        }
-
-        // Поиск по адресу и городу
+        // Поиск по адресу, городу и ID
         if ($request->filled('search')) {
-            $query->where(function ($query) use ($request) {
-                $query->where('address', 'like', '%' . $request->search . '%')
-                      ->orWhere('City', 'like', '%' . $request->search . '%');
+            $search = trim((string) $request->search);
+            $base->where(function ($query) use ($search) {
+                $query->where('address', 'like', '%' . $search . '%')
+                      ->orWhere('City', 'like', '%' . $search . '%');
+                if (ctype_digit($search)) {
+                    $query->orWhere('id', $search);
+                }
             });
         }
 
-        $objects = $query->orderBy('address')->paginate(30)->withQueryString();
+        // Старые ссылки ?status= и ?checked= открывают соответствующую вкладку
+        $tab = $request->input('tab')
+            ?? ['checked' => 'submitted', 'water' => 'water', 'unchecked' => 'unsubmitted'][$request->input('checked')]
+            ?? [1 => 'active', 2 => 'inactive'][(int) $request->input('status')]
+            ?? 'all';
+        $tab = in_array($tab, self::TABS, true) ? $tab : 'all';
 
+        $query = clone $base;
+        match ($tab) {
+            'active' => $query->where('status', 1),
+            'inactive' => $query->where('status', 2),
+            'offline' => $query->whereRaw(self::OFFLINE_SQL),
+            'errors' => $query->whereIn('id', $stats->objectsWithErrors()),
+            'submitted' => $query->whereNotNull('selDate'),
+            'water' => $query->whereNull('selDate')->whereNotNull('water_checked_at'),
+            'unsubmitted' => $query->whereNull('selDate')->whereNull('water_checked_at'),
+            default => null,
+        };
+
+        // Давность связи считает база: lastSession записан по её часам, а не по часам сайта (UTC)
+        $objects = $query->select('objects.*')
+            ->selectRaw('TIMESTAMPDIFF(MINUTE, lastSession, NOW()) AS session_age')
+            ->orderBy('address')
+            ->orderBy('id')
+            ->paginate(30)
+            ->withQueryString();
+
+        $rowStats = $stats->for($objects->pluck('id')->all());
         foreach ($objects as $object) {
-            $object->selected = $object->selDate ? 'table-success' : '';
-            $errorCounts = $legacyObjectsService->getObjectErrorCounts((int) $object->id);
-            $object->errors = $errorCounts['errors'] ?? 0;
-            $object->water_errors = $errorCounts['water_errors'] ?? 0;
-            $object->heat_errors = $errorCounts['heat_errors'] ?? 0;
-            $object->kinds = $readings->kinds((int) $object->id);
+            $object->stats = $rowStats[(int) $object->id];
         }
 
         // Подгрузка при прокрутке: только строки таблицы и адрес следующей порции
@@ -99,21 +117,91 @@ class ObjectController extends Controller
             ->filter()
             ->mapWithKeys(fn ($company) => [(string) $company => AgrObject::companyDisplayName($company)]);
 
-        $summary = [
-            'total' => AgrObject::where('status', '>', 0)->count(),
-            'active' => AgrObject::where('status', 1)->count(),
-            'inactive' => AgrObject::where('status', 2)->count(),
-            'checked' => AgrObject::whereNotNull('selDate')->count(),
-            'water' => AgrObject::whereNull('selDate')->whereNotNull('water_checked_at')->count(),
-            'unchecked' => AgrObject::whereNull('selDate')->whereNull('water_checked_at')->count(),
-        ];
+        $summary = array_map('intval', (array) (clone $base)->toBase()->selectRaw(
+            'COUNT(*) AS `all`,
+             SUM(status = 1) AS active,
+             SUM(status = 2) AS inactive,
+             SUM(' . self::OFFLINE_SQL . ') AS offline,
+             SUM(selDate IS NOT NULL) AS submitted,
+             SUM(selDate IS NULL AND water_checked_at IS NOT NULL) AS water,
+             SUM(selDate IS NULL AND water_checked_at IS NULL) AS unsubmitted'
+        )->first());
+        $summary['errors'] = (clone $base)->whereIn('id', $stats->objectsWithErrors())->count();
 
         return view('objects.index', [
             'objects' => $objects,
-            'legacyObjectsService' => $legacyObjectsService,
             'companyOptions' => $companyOptions,
             'summary' => $summary,
+            'tab' => $tab,
+            'managers' => $managers,
+            'month' => self::MONTHS_GENITIVE[now()->month],
         ]);
+    }
+
+    /**
+     * Поставить следующий чек сразу нескольким объектам из списка
+     */
+    public function bulkCheck(Request $request, ObjectCheckService $checks)
+    {
+        $objects = $this->selectedObjects($request);
+        $done = ['all' => 0, 'water' => 0];
+        $skipped = 0;
+        $failed = [];
+
+        foreach ($objects as $object) {
+            try {
+                $step = $checks->check($object, self::userName());
+            } catch (QueryException $e) {
+                report($e);
+                $failed[] = $object->address;
+                continue;
+            }
+
+            if ($step === null) {
+                $skipped++;
+                continue;
+            }
+            $done[$object->checkState()]++;
+            $this->logAction(sprintf('Checked object #%d (IMEI: %s): %s', $object->id, $object->IMEI, $step));
+        }
+
+        $parts = array_filter([
+            $done['all'] ? 'kõik esitatud: ' . $done['all'] : '',
+            $done['water'] ? 'vesi esitatud, soojus veel ootab: ' . $done['water'] : '',
+            $skipped ? 'oli juba esitatud: ' . $skipped : '',
+        ]);
+        $redirect = back();
+        if ($parts !== []) {
+            $redirect->with('success', 'Objektid — ' . implode(', ', $parts));
+        }
+        if ($failed !== []) {
+            $redirect->with('error', 'Märkimine ebaõnnestus: ' . implode(', ', $failed));
+        }
+
+        return $redirect;
+    }
+
+    /**
+     * Выбранные объекты списком в Excel
+     */
+    public function bulkExport(Request $request, ReportBuilder $reports, ObjectListStats $stats)
+    {
+        $objects = $this->selectedObjects($request);
+
+        return $reports->download(
+            $reports->objectList($objects, $stats->for($objects->pluck('id')->all())),
+            'Objektid_' . now()->format('Y-m-d')
+        );
+    }
+
+    private function selectedObjects(Request $request)
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'max:1000'],
+            'ids.*' => ['integer'],
+        ], ['ids.required' => 'Vali vähemalt üks objekt']);
+
+        return AgrObject::where('status', '>', 0)->whereIn('id', $data['ids'])->orderBy('address')->orderBy('id')->get();
     }
 
     /**

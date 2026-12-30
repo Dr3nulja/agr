@@ -12,7 +12,10 @@
             --primary: oklch(0.62 0.19 254);
             --primary-light: oklch(0.62 0.18 305);
             --primary-grad: linear-gradient(135deg, oklch(0.62 0.19 254), oklch(0.62 0.18 305));
-            --bg: oklch(0.975 0.008 270);
+            --brand: #006fe0;
+            --brand-soft: #def4ff;
+            --brand-text: #0a5cb8;
+            --bg: #f4f7fc;
             --surface: oklch(1 0 0);
             --text: oklch(0.24 0.02 270);
             --text-muted: oklch(0.5 0.02 270);
@@ -50,7 +53,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            height: 76px;
+            height: 64px;
         }
 
         .navbar-brand {
@@ -65,24 +68,21 @@
         }
 
         .navbar-logo {
-            width: 38px;
-            height: 38px;
-            background: var(--primary-grad);
-            border-radius: 11px;
+            width: 34px;
+            height: 34px;
+            background: var(--brand);
+            border-radius: 9px;
             display: flex;
             align-items: center;
             justify-content: center;
             color: white;
-            box-shadow: 0 6px 16px -4px oklch(0.62 0.19 270 / 0.4);
         }
 
         .navbar-center {
             display: flex;
-            gap: 6px;
-            background: var(--bg);
-            border-radius: 999px;
-            padding: 4px;
-            margin-left: 32px;
+            gap: 4px;
+            margin-left: 28px;
+            margin-right: auto;
         }
 
         .navbar-link {
@@ -90,8 +90,9 @@
             text-decoration: none;
             font-weight: 500;
             font-size: 0.88rem;
-            padding: 9px 20px;
+            padding: 9px 14px;
             border-radius: 999px;
+            white-space: nowrap;
             transition: all 0.15s;
         }
 
@@ -100,9 +101,8 @@
         }
 
         .navbar-link.active {
-            color: var(--text);
-            background: var(--surface);
-            box-shadow: 0 1px 4px oklch(0 0 0 / 0.08);
+            color: var(--brand-text);
+            background: var(--brand-soft);
         }
 
         .navbar-right {
@@ -111,23 +111,43 @@
             gap: 20px;
         }
 
-        .navbar-user {
+        /* Имя и аватар открывают меню с выходом */
+        .navbar-user { position: relative; }
+        .navbar-user summary {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
+            padding: 4px;
+            border-radius: 10px;
+            cursor: pointer;
+            list-style: none;
         }
+        .navbar-user summary::-webkit-details-marker { display: none; }
+        .navbar-user summary:hover { background: var(--bg); }
+        .navbar-user form {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            margin: 0;
+            padding: 6px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface);
+            box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.25);
+        }
+        .navbar-user .navbar-btn { white-space: nowrap; }
 
         .navbar-user-avatar {
-            width: 38px;
-            height: 38px;
+            width: 32px;
+            height: 32px;
             border-radius: 50%;
-            background: var(--primary-grad);
+            background: var(--brand);
             color: white;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-weight: 500;
-            font-size: 1rem;
+            font-weight: 600;
+            font-size: 0.85rem;
         }
 
         .navbar-user-info {
@@ -186,7 +206,7 @@
         }
 
         /* Адаптивность: меню целиком не помещается — ссылки уходят под кнопку ☰ */
-        @media (max-width: 1100px) {
+        @media (max-width: 1010px) {
             .navbar-burger {
                 display: inline-flex;
                 align-items: center;
@@ -219,8 +239,7 @@
             }
 
             .navbar-link.active {
-                background: var(--bg);
-                box-shadow: none;
+                background: var(--brand-soft);
             }
 
             .navbar-right {
@@ -306,9 +325,10 @@
             </div>
 
             <div class="navbar-right">
-                <div class="navbar-user">
+                <details class="navbar-user">
+                    <summary aria-label="Kasutaja menüü">
                     <div class="navbar-user-avatar">
-                        {{ substr(session('user')->name, 0, 1) }}
+                        {{ mb_strtoupper(mb_substr(session('user')->name, 0, 1)) }}
                     </div>
                     <div class="navbar-user-info">
                         <div class="navbar-user-name">{{ session('user')->name }}</div>
@@ -316,18 +336,24 @@
                             {{ session('user')->role == 1 ? 'Admin' : 'Kasutaja' }}
                         </div>
                     </div>
-                </div>
-
-                <form method="POST" action="{{ route('logout') }}" style="margin: 0;">
-                    @csrf
-                    <button type="submit" class="navbar-btn">Logi välja</button>
-                </form>
+                    </summary>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="navbar-btn">Logi välja</button>
+                    </form>
+                </details>
 
                 <button type="button" class="navbar-burger" aria-label="Menüü" aria-expanded="false"
                     onclick="var open = this.closest('.navbar').classList.toggle('menu-open'); this.setAttribute('aria-expanded', open); this.textContent = open ? '✕' : '☰';">☰</button>
             </div>
         </div>
     </nav>
+    <script>
+        document.addEventListener('click', function (event) {
+            var menu = document.querySelector('.navbar-user[open]');
+            if (menu && !menu.contains(event.target)) menu.open = false;
+        });
+    </script>
 
     <!-- Основной контент -->
     <div class="main-content">
