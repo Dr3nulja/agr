@@ -69,7 +69,7 @@
     <div class="{{ $box }}">
         <div class="rd-section">
             <h3>Praegused väärtused</h3>
-            <p class="rd-muted" style="margin-top: 0;">Nende järgi arvutatakse aruannetes kuu kulu (lõppnäit − algnäit).</p>
+            <p class="rd-muted" style="margin-top: 0;">Kuu lõppnäit ja algnäit on objekti tabelis „Praegune“ ja „Eelmine“ ning nende järgi arvutatakse veearuandes kuu kulu.</p>
             @if($isAdmin)
                 <form method="post" action="{{ route('readings.current.update', [$object->id, $device['devid']]) }}" class="rd-form" onsubmit="return confirm('Salvestada praegused väärtused?');">
                     @csrf

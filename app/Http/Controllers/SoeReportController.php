@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Legacy\LegacyObjectsService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -12,10 +13,14 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SoeReportController extends Controller
 {
-    public function csv(int $objectId, Request $request, LegacyObjectsService $legacyObjectsService): StreamedResponse
+    public function csv(int $objectId, Request $request, LegacyObjectsService $legacyObjectsService): StreamedResponse|RedirectResponse
     {
         $data = $this->validated($request);
         $report = $legacyObjectsService->calculateSoeCosts($objectId, $data['kuu'], $data['maks']);
+
+        if ($error = $this->missingData($report)) {
+            return redirect()->route('objects.soe', $objectId)->with('error', $error);
+        }
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -55,10 +60,14 @@ class SoeReportController extends Controller
         }, $fileName . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function xlsx(int $objectId, Request $request, LegacyObjectsService $legacyObjectsService): StreamedResponse
+    public function xlsx(int $objectId, Request $request, LegacyObjectsService $legacyObjectsService): StreamedResponse|RedirectResponse
     {
         $data = $this->validated($request);
         $report = $legacyObjectsService->calculateSoeCosts($objectId, $data['kuu'], $data['maks']);
+
+        if ($error = $this->missingData($report)) {
+            return redirect()->route('objects.soe', $objectId)->with('error', $error);
+        }
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -104,6 +113,19 @@ class SoeReportController extends Controller
         return response()->streamDownload(static function () use ($writer): void {
             $writer->save('php://output');
         }, $fileName . '.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    /**
+     * Чего не хватает для расчёта: без этого файл получался пустым или без доли тепла, и причины видно не было
+     */
+    private function missingData(array $report): ?string
+    {
+        return match (true) {
+            $report['flats'] === [] => 'Arvutada ei saa: korterite nimekiri puudub. Lisa korterid lehel „Korterid ja radiaatorid“.',
+            $report['m2_cost'] > 0 && $report['grand']['m2'] <= 0 => 'Arvutada ei saa: korterite pindalad puuduvad.',
+            $report['andur_cost'] > 0 && $report['one_pips_price'] <= 0 => 'Arvutada ei saa: jaoturite kulu on 0. Kontrolli jaoturite näite ja radiaatorite võimsust / koefitsienti lehel „Korterid ja radiaatorid“.',
+            default => null,
+        };
     }
 
     private function validated(Request $request): array

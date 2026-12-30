@@ -203,11 +203,15 @@ class ObjectChecksAndReadingsTest extends TestCase
         DB::table('lastdata_' . $object->id)->insert(['devid' => 10835943, 'date' => '2026-09-30 23:00:00', 'value' => 13000, 'mvalue' => 13000, 'prevVal' => 12500]);
 
         $sheet = $this->downloadSheet($session, '/objects/' . $object->id . '/readings/export.xlsx?from=2026-09&to=2026-09');
-        $this->assertSame('Seadme nr', $sheet->getCell('C3')->getValue());
-        $this->assertSame('Näit 2026-09', $sheet->getCell('F3')->getValue());
-        $this->assertEqualsWithDelta(13.0, $sheet->getCell('F4')->getValue(), 0.0001);
-        $this->assertSame('0000FF', $sheet->getStyle('C4')->getFont()->getColor()->getRGB());
-        $this->assertSame('FF0000', $sheet->getStyle('C5')->getFont()->getColor()->getRGB());
+        $this->assertSame('Seadme nr', $sheet->getCell('B3')->getValue());
+        // Колонки с адресом нет: он только в шапке
+        $this->assertSame('Korter', $sheet->getCell('A3')->getValue());
+        $this->assertStringContainsString($object->address, $sheet->getCell('A2')->getValue());
+        $this->assertEquals('5', $sheet->getCell('A4')->getValue());
+        $this->assertSame('Näit 2026-09', $sheet->getCell('E3')->getValue());
+        $this->assertEqualsWithDelta(13.0, $sheet->getCell('E4')->getValue(), 0.0001);
+        $this->assertSame('0000FF', $sheet->getStyle('B4')->getFont()->getColor()->getRGB());
+        $this->assertSame('FF0000', $sheet->getStyle('B5')->getFont()->getColor()->getRGB());
 
         // Отчёт по водомерам: номер прибора окрашен и колонка достаточно широкая
         $water = $this->downloadSheet($session, '/objects/' . $object->id . '/export');
@@ -306,6 +310,93 @@ class ObjectChecksAndReadingsTest extends TestCase
 
         $this->withSession($session)->delete('/objects/' . $object->id . '/readings/1001/history/' . $rowId);
         $this->assertSame(0, DB::table('mlog_' . $object->id)->count());
+    }
+
+    public function test_water_export_skips_heat_and_shows_end_before_start(): void
+    {
+        $session = $this->admin();
+        $object = $this->object([1001 => ['5', 1], 1002 => ['5', 32], 1003 => ['5', 3], 1004 => ['6', 2]]);
+        foreach ([1001, 1002, 1003, 1004] as $devid) {
+            DB::table('lastdata_' . $object->id)->insert(['devid' => $devid, 'date' => '2026-09-30 23:00:00', 'value' => 13200, 'mvalue' => 13000, 'prevVal' => 12500]);
+        }
+
+        \Illuminate\Support\Carbon::setTestNow('2026-10-05');
+        $sheet = $this->downloadSheet($session, '/objects/' . $object->id . '/export');
+        \Illuminate\Support\Carbon::setTestNow();
+
+        $this->assertEquals([1001, 1004], [$sheet->getCell('B5')->getValue(), $sheet->getCell('B6')->getValue()]);
+        $this->assertNull($sheet->getCell('B7')->getValue());
+        $this->assertSame(['Veemõõtja lõppnäit', 'Veemõõtja algnäit'], [$sheet->getCell('D3')->getValue(), $sheet->getCell('E3')->getValue()]);
+        $this->assertEqualsWithDelta(13.0, $sheet->getCell('D5')->getValue(), 0.0001);
+        $this->assertEqualsWithDelta(12.5, $sheet->getCell('E5')->getValue(), 0.0001);
+        $this->assertEqualsWithDelta(0.5, $sheet->getCell('F5')->getCalculatedValue(), 0.0001);
+
+        // Тепло осталось в своём отчёте
+        $heat = $this->downloadSheet($session, '/objects/' . $object->id . '/export-alokator');
+        $this->assertEquals([1002, 1003], [$heat->getCell('B5')->getValue(), $heat->getCell('B6')->getValue()]);
+    }
+
+    public function test_editing_history_reaches_current_and_month_values(): void
+    {
+        $session = $this->admin();
+        $object = $this->object([1001 => ['5', 1]]);
+        $mlog = 'mlog_' . $object->id;
+        $lastdata = 'lastdata_' . $object->id;
+        DB::unprepared("CREATE TRIGGER ins_data_{$object->id} BEFORE UPDATE ON {$lastdata} FOR EACH ROW
+            BEGIN IF (NEW.mvalue != OLD.mvalue) THEN SET NEW.prevVal = OLD.mvalue; END IF; END");
+        DB::table($mlog)->insert([
+            ['id' => 1, 'devid' => 1001, 'date' => '2026-08-31 23:10:20', 'value' => 12000],
+            ['id' => 2, 'devid' => 1001, 'date' => '2026-09-15 23:10:20', 'value' => 12600],
+            ['id' => 3, 'devid' => 1001, 'date' => '2026-09-30 23:10:20', 'value' => 13000],
+            ['id' => 4, 'devid' => 1001, 'date' => '2026-10-05 10:15:37', 'value' => 13400],
+        ]);
+        DB::table($lastdata)->insert(['devid' => 1001, 'date' => '2026-10-05 10:15:37', 'value' => 13400, 'mvalue' => 13000, 'prevVal' => 12000]);
+        $edit = fn (int $row, string $date, string $value) => $this->withSession($session)
+            ->putJson('/objects/' . $object->id . '/readings/1001/history/' . $row, ['date' => $date, 'value' => $value])->assertOk();
+        $values = function () use ($lastdata): array {
+            $row = DB::table($lastdata)->where('devid', 1001)->first();
+
+            return [$row->date, (int) $row->value, (int) $row->mvalue, (int) $row->prevVal];
+        };
+
+        // Форма шлёт время без секунд — текущее показание всё равно обновляется
+        $edit(4, '2026-10-05T10:15', '13.5')->assertJsonPath('message', fn ($message) => str_contains($message, 'jäid samaks'));
+        $this->assertSame(['2026-10-05 10:15:37', 13500, 13000, 12000], $values());
+
+        // Конец прошлого месяца — это mvalue, конец позапрошлого — prevVal
+        $edit(3, '2026-09-30T23:10', '13.1')->assertJsonPath('message', 'Näit muudetud')->assertJsonPath('device.mvalue_raw', 13.1);
+        $this->assertSame(['2026-10-05 10:15:37', 13500, 13100, 12000], $values());
+        $edit(1, '2026-08-31T23:10', '12.2');
+        $this->assertSame(['2026-10-05 10:15:37', 13500, 13100, 12200], $values());
+
+        // Запись из середины месяца месячные показания не меняет
+        $edit(2, '2026-09-15T23:10', '12.7');
+        $this->assertSame(['2026-10-05 10:15:37', 13500, 13100, 12200], $values());
+
+        // Удалили ошибочную последнюю запись — текущей становится предыдущая
+        $this->withSession($session)->delete('/objects/' . $object->id . '/readings/1001/history/4');
+        $this->assertSame(['2026-09-30 23:10:20', 13100, 13100, 12200], $values());
+    }
+
+    public function test_heat_calculation_is_reachable_and_explains_missing_data(): void
+    {
+        $session = $this->admin();
+        $object = $this->object([7001 => ['1', 32]], ['dtype' => 2, 'm2_andur' => 70]);
+        $soe = '/objects/' . $object->id . '/soe';
+
+        $this->withSession($session)->get('/objects/' . $object->id)->assertOk()->assertSee($soe . '"', false);
+        // Доля m2 бывает любой (30, 40, 70…), а не только 0 / 50 / 100
+        $this->withSession($session)->get($soe)->assertOk()->assertSee($soe . '/flats"', false)->assertSee('name="m2_source" type="number" min="0" max="100" step="1" value="70"', false);
+
+        $this->withSession($session)->get($soe . '/report.xlsx?maks=100&kuu=9')->assertRedirect($soe)->assertSessionHas('error');
+        DB::table('flat_' . $object->id)->insert(['location' => '1', 'size' => 50]);
+        $this->withSession($session)->get($soe . '/report.csv?maks=100&kuu=9')->assertRedirect($soe)->assertSessionHas('error');
+
+        DB::table('heat_' . $object->id)->insert(['devid' => 7001, 'power' => 1000, 'cof' => 1, 'size' => '10', 'description' => '']);
+        DB::table('lastdata_' . $object->id)->insert(['devid' => 7001, 'date' => '2026-10-01 00:00:00', 'value' => 60, 'mvalue' => 50, 'prevVal' => 20]);
+        $sheet = $this->downloadSheet($session, $soe . '/report.xlsx?maks=100&kuu=9');
+        $this->assertEqualsWithDelta(70, $sheet->getCell('C6')->getValue(), 0.01);
+        $this->assertEqualsWithDelta(30, $sheet->getCell('D6')->getValue(), 0.01);
     }
 
     public function test_fixed_month_keeps_snapshot_after_later_changes(): void

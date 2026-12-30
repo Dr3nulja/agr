@@ -95,6 +95,8 @@ Route::middleware(['check.session', 'log.action'])->group(function () {
 
     // Hooldus: заявки на обслуживание из приложения
     Route::get('/hooldus', [MaintenanceController::class, 'index'])->name('maintenance.index');
+    Route::get('/hooldus/print', [MaintenanceController::class, 'print'])->name('maintenance.print');
+    Route::get('/hooldus/export.xlsx', [MaintenanceController::class, 'xlsx'])->name('maintenance.xlsx');
     Route::post('/hooldus/{maintenance}/done', [MaintenanceController::class, 'toggleDone'])->name('maintenance.done')->middleware('admin.only');
     Route::delete('/hooldus/{maintenance}', [MaintenanceController::class, 'destroy'])->name('maintenance.destroy')->middleware('admin.only');
     Route::get('/hooldus/{maintenance}/{file}', [MaintenanceController::class, 'file'])->name('maintenance.file')->whereIn('file', \App\Models\MaintenanceRequest::FILES);

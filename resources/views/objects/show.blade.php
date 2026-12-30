@@ -395,6 +395,7 @@
                     <a href="{{ route('objects.export.current', $object['id']) }}" class="btn btn-secondary">📥 Praegused näidud XLSX</a>
                     <a href="{{ route('objects.export.month_start', $object['id']) }}" class="btn btn-secondary">📥 Kuu algnäidud XLSX</a>
                     <a href="{{ route('objects.export.alokator', $object['id']) }}" class="btn btn-secondary">📥 Jaoturid XLSX</a>
+                    <a href="{{ route('objects.soe', $object['id']) }}" class="btn btn-secondary">🔥 Soojuse arvutus</a>
                     <a href="{{ route('objects.export.korto', $object['id']) }}" class="btn btn-secondary">📥 Korto CSV</a>
                 @endif
                 <button type="button" id="foldAllBtn" class="btn btn-secondary" title="Ava / sulge kõik plokid">⇕ Ava kõik</button>

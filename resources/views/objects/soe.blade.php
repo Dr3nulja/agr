@@ -28,9 +28,17 @@
 @endsection
 
 @section('content')
+    @if(session('error'))
+        <div class="errors">{{ session('error') }}</div>
+    @endif
+
     <div class="card">
         <h2>⚙️ SOE seaded</h2>
         <p class="meta">{{ $object['address'] }} / {{ $object['city'] }}</p>
+        <div class="actions" style="margin-top: 12px;">
+            <a class="btn btn-secondary" href="{{ route('objects.soe.flats', $object['id']) }}">🏢 Korterid ja radiaatorid</a>
+            <a class="btn btn-secondary" href="{{ route('objects.show', $object['id']) }}">← Objekt</a>
+        </div>
 
         @if ($errors->any())
             <div class="errors">{{ $errors->first() }}</div>
@@ -40,12 +48,9 @@
             @csrf
             <div class="grid">
                 <div class="field span-2">
-                    <label>Kulude jaotus</label>
-                    <div class="toggle">
-                        <label><input type="radio" name="m2_source" value="50" {{ (int) old('m2_source', $settings['m2_source']) === 50 ? 'checked' : '' }}> 50% m2 / 50% jaoturid</label>
-                        <label><input type="radio" name="m2_source" value="100" {{ (int) old('m2_source', $settings['m2_source']) === 100 ? 'checked' : '' }}> ainult jaoturid</label>
-                        <label><input type="radio" name="m2_source" value="0" {{ (int) old('m2_source', $settings['m2_source']) === 0 ? 'checked' : '' }}> ainult m2</label>
-                    </div>
+                    <label for="m2_source">Kulude jaotus: m2 osa, %</label>
+                    <input id="m2_source" name="m2_source" type="number" min="0" max="100" step="1" value="{{ old('m2_source', $settings['m2_source']) }}" required style="max-width: 160px;">
+                    <p class="meta" style="margin: 0;">Ülejäänu jagatakse jaoturite järgi. 50 — pooleks, 100 — ainult m2, 0 — ainult jaoturid.</p>
                 </div>
 
                 <div class="field"><label for="kuludm2">m2 kulu</label><input id="kuludm2" name="kuludm2" type="number" min="0" value="{{ old('kuludm2', $settings['kuludm2']) }}"></div>

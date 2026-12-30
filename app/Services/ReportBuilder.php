@@ -19,7 +19,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 class ReportBuilder
 {
     /**
-     * Водомеры: начальное / конечное показание и потребление за месяц.
+     * Водомеры: конечное / начальное показание и потребление за месяц (новое раньше старого,
+     * как на странице объекта). Тепло сюда не входит — для него allocator().
      * null — у объекта нет таблиц приборов.
      */
     public function water(AgrObject $object): ?Spreadsheet
@@ -35,8 +36,8 @@ class ReportBuilder
         $sheet->setCellValue('A3', 'krt. nr.');
         $sheet->setCellValue('B3', 'veearvesti nr.');
         $sheet->setCellValue('C3', 'Soe/külm');
-        $sheet->setCellValue('D3', 'Veemõõtja algnäit');
-        $sheet->setCellValue('E3', 'Veemõtja lõppnäit');
+        $sheet->setCellValue('D3', 'Veemõõtja lõppnäit');
+        $sheet->setCellValue('E3', 'Veemõõtja algnäit');
         $sheet->setCellValue('F3', 'Kulu kuus, m3');
         $this->styleHeader($sheet, 'A3:F3');
         $this->addAddress($sheet, $object);
@@ -46,7 +47,8 @@ class ReportBuilder
             ->leftJoin('lastdata_' . $objectId . ' as L', 'O.devid', '=', 'L.devid')
             ->select(['O.devid', 'O.id as object_row_id', 'O.location', 'O.devtype', 'L.date', 'L.value', 'L.mvalue', 'L.prevVal'])
             ->orderBy('O.id')
-            ->get();
+            ->get()
+            ->filter(fn ($record) => ReadingsService::isWater((int) $record->devtype));
 
         $i = 5;
         foreach ($data as $Record) {
@@ -58,14 +60,14 @@ class ReportBuilder
 
             $date = $Record->date ?? null;
             if ($date !== null && date('m', strtotime($date)) == 12 && date('m') == 1) {
-                $sheet->setCellValue('D' . $i, ($Record->mvalue ?? 0) / 1000);
-                $sheet->setCellValue('E' . $i, ($Record->value ?? 0) / 1000);
-            } else {
-                $sheet->setCellValue('D' . $i, ($Record->prevVal ?? 0) / 1000);
+                $sheet->setCellValue('D' . $i, ($Record->value ?? 0) / 1000);
                 $sheet->setCellValue('E' . $i, ($Record->mvalue ?? 0) / 1000);
+            } else {
+                $sheet->setCellValue('D' . $i, ($Record->mvalue ?? 0) / 1000);
+                $sheet->setCellValue('E' . $i, ($Record->prevVal ?? 0) / 1000);
             }
 
-            $sheet->setCellValue('F' . $i, '=E' . $i . '-D' . $i);
+            $sheet->setCellValue('F' . $i, '=D' . $i . '-E' . $i);
             $i++;
         }
 
@@ -128,7 +130,8 @@ class ReportBuilder
     }
 
     /**
-     * Показания (объём) на конец каждого месяца (страница «Näidud»): дом, квартира, прибор.
+     * Показания (объём) на конец каждого месяца (страница «Näidud»): квартира, прибор.
+     * Адрес дома — только в шапке.
      * Тип прибора — цветом номера, месяцы — от текущего к прошлым, как на странице.
      */
     public function readings(AgrObject $object, array $devices, array $monthly, array $periods, string $title): Spreadsheet
@@ -138,10 +141,10 @@ class ReportBuilder
         $sheet->setCellValue('A1', $title);
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(12);
         $this->addAddress($sheet, $object);
-        $this->addLogo($sheet, $object, 'F1');
+        $this->addLogo($sheet, $object, 'E1');
 
         $periodsDesc = array_reverse($periods);
-        $headers = ['Maja', 'Korter', 'Seadme nr', 'Viimane näit', 'Näidu kuupäev'];
+        $headers = ['Korter', 'Seadme nr', 'Viimane näit', 'Näidu kuupäev'];
         foreach ($periodsDesc as $period) {
             $headers[] = 'Näit ' . $period;
         }
@@ -152,11 +155,9 @@ class ReportBuilder
         $lastColumn = $sheet->getHighestColumn(3);
         $this->styleHeader($sheet, 'A3:' . $lastColumn . '3');
 
-        $address = trim(($object->address ?? '') . ', ' . ($object->City ?? ''), ', ');
         $row = 4;
         foreach ($devices as $device) {
             $values = [
-                $address,
                 $device['location'],
                 $device['devid'],
                 $device['value'],
@@ -168,21 +169,20 @@ class ReportBuilder
             foreach ($values as $index => $value) {
                 $sheet->setCellValue([$index + 1, $row], $value);
             }
-            self::colorDevice($sheet, 'C' . $row, (int) $device['devtype']);
+            self::colorDevice($sheet, 'B' . $row, (int) $device['devtype']);
             $row++;
         }
 
         if ($row > 4) {
             $sheet->getStyle('A4:' . $lastColumn . ($row - 1))->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
-            $sheet->getStyle('C4:C' . ($row - 1))->getFont()->setBold(true);
-            $sheet->getStyle('D4:D' . ($row - 1))->getNumberFormat()->setFormatCode('0.000');
-            if (count($headers) > 5) {
-                $sheet->getStyle('F4:' . $lastColumn . ($row - 1))->getNumberFormat()->setFormatCode('0.000');
+            $sheet->getStyle('B4:B' . ($row - 1))->getFont()->setBold(true);
+            $sheet->getStyle('C4:C' . ($row - 1))->getNumberFormat()->setFormatCode('0.000');
+            if (count($headers) > 4) {
+                $sheet->getStyle('E4:' . $lastColumn . ($row - 1))->getNumberFormat()->setFormatCode('0.000');
             }
         }
-        $sheet->getColumnDimension('A')->setAutoSize(true);
-        self::setWidths($sheet, ['B' => 9, 'C' => 14, 'D' => 13, 'E' => 13]);
-        foreach (range(6, max(6, count($headers))) as $column) {
+        self::setWidths($sheet, ['A' => 9, 'B' => 14, 'C' => 13, 'D' => 13]);
+        foreach (range(5, max(5, count($headers))) as $column) {
             $sheet->getColumnDimensionByColumn($column)->setWidth(12);
         }
 

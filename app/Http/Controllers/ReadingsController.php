@@ -116,7 +116,7 @@ class ReadingsController extends Controller
         $this->readings->addHistory((int) $object->id, $device, $validated['date'], (float) $validated['value'], $this->userName());
         $this->logAction(sprintf('Added manual reading %s for device %d of object #%d', $validated['value'], $devid, $object->id));
 
-        return $this->done($request, $object, $devid, 'Näit lisatud');
+        return $this->done($request, $object, $devid, 'Näit lisatud' . $this->monthNote($object, $device));
     }
 
     public function updateHistory(Request $request, $object, int $devid, int $row)
@@ -128,7 +128,7 @@ class ReadingsController extends Controller
         $this->readings->updateHistory((int) $object->id, $device, $row, $validated['date'], (float) $validated['value'], $this->userName());
         $this->logAction(sprintf('Edited reading #%d of device %d of object #%d', $row, $devid, $object->id));
 
-        return $this->done($request, $object, $devid, 'Näit muudetud');
+        return $this->done($request, $object, $devid, 'Näit muudetud' . $this->monthNote($object, $device));
     }
 
     public function destroyHistory(Request $request, $object, int $devid, int $row)
@@ -261,6 +261,18 @@ class ReadingsController extends Controller
         $device = $this->readings->device((int) $object->id, $devid);
 
         return response()->json(['ok' => true, 'message' => $message, 'device' => $device ? $this->deviceSummary($object, $device) : null]);
+    }
+
+    /**
+     * Таблица объекта и отчёт по воде считают по месячным показаниям: если правка истории
+     * их не изменила — говорим об этом, иначе кажется, что она не сработала
+     */
+    private function monthNote(AgrObject $object, array $before): string
+    {
+        $after = $this->readings->device((int) $object->id, $before['devid']);
+        $same = $after && $after['mvalue'] === $before['mvalue'] && $after['prev_value'] === $before['prev_value'];
+
+        return $same ? '. Kuu alg- ja lõppnäit jäid samaks — vajadusel muuda neid „Praegused väärtused“ all.' : '';
     }
 
     /**

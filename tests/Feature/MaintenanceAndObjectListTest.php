@@ -41,6 +41,43 @@ class MaintenanceAndObjectListTest extends TestCase
         $this->assertSame('Soojus', $item->kindLabel());
     }
 
+    public function test_maintenance_report_pdf_and_excel_follow_filters(): void
+    {
+        Storage::fake();
+        ob_start();
+        imagejpeg(imagecreatetruecolor(60, 40));
+        $jpeg = base64_encode(ob_get_clean());
+        $send = fn (array $data) => $this->post('/insert_hooldus', $data + ['kind' => 'seals', 'address' => 'Narva mnt 5'])->assertOk()->json('id');
+        $first = $send(['apartment' => '10', 'comment' => '=1+1 plomm maha kistud', 'photo_after' => $jpeg, 'signature' => $jpeg]);
+        $send(['apartment' => '2', 'address' => 'narva  mnt 5', 'comment' => 'Uus plomm']);
+        $send(['apartment' => '1', 'address' => 'Tartu mnt 1', 'kind' => 'water', 'comment' => 'Kraan lekkis']);
+        $send(['apartment' => '3', 'comment' => 'Vana kirje']);
+        MaintenanceRequest::where('apartment', '3')->update(['created_at' => '2026-01-10 10:00:00']);
+        $session = $this->admin();
+        $query = '?state=all&address=mnt&from=' . today()->format('Y-m-d');
+
+        $this->get('/hooldus/print')->assertRedirect('/login');
+        $this->withSession($session)->get('/hooldus' . $query)->assertOk()
+            ->assertSee('/hooldus/print?', false)->assertSee('/hooldus/export.xlsx?', false)->assertDontSee('Vana kirje');
+
+        // Дом один, хоть адрес и вписан по-разному; квартиры по порядку: 2, потом 10
+        $this->withSession($session)->get('/hooldus/print' . $query)->assertOk()
+            ->assertSeeInOrder(['Korter 2', 'Uus plomm', 'Korter 10', 'plomm maha kistud', 'Tartu mnt 1', 'Kraan lekkis'])
+            ->assertSee('/hooldus/' . $first . '/signature', false)->assertDontSee('Vana kirje');
+        $this->withSession($session)->get('/hooldus/print?id=' . $first)->assertOk()->assertSee('Korter 10')->assertDontSee('Uus plomm');
+        $this->withSession($session)->get('/hooldus/print?id=999999')->assertNotFound();
+
+        $response = $this->withSession($session)->get('/hooldus/export.xlsx?photos=1&kind=seals&address=Narva')->assertOk();
+        $file = tempnam(sys_get_temp_dir(), 'xlsx') . '.xlsx';
+        file_put_contents($file, $response->streamedContent());
+        $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($file)->getActiveSheet();
+        @unlink($file);
+        $this->assertSame(['2', '3', '10'], [$sheet->getCell('D5')->getValue(), $sheet->getCell('D6')->getValue(), $sheet->getCell('D7')->getValue()]);
+        $this->assertSame('=1+1 plomm maha kistud', $sheet->getCell('G7')->getValue());
+        $this->assertSame(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING, $sheet->getCell('G7')->getDataType());
+        $this->assertCount(2, $sheet->getDrawingCollection());
+    }
+
     public function test_app_sends_full_maintenance_form_with_photos(): void
     {
         Storage::fake();

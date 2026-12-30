@@ -17,6 +17,11 @@
         .mt-chip.is-active { background: var(--primary); border-color: transparent; color: white; }
         .mt-sep { width: 1px; background: var(--border); margin: 0 4px; }
 
+        .mt-report { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin: 0 0 18px; }
+        .mt-report label { display: grid; gap: 4px; font-size: 0.8rem; color: var(--text-muted); }
+        .mt-report input { padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 0.9rem; }
+        .mt-report .mt-chip { cursor: pointer; font-family: inherit; }
+
         .mt-table-wrap { overflow-x: auto; }
         .mt-table { width: 100%; border-collapse: collapse; }
         .mt-table th, .mt-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -61,15 +66,30 @@
         @endif
 
         <div class="mt-filters">
-            @foreach(['open' => 'Avatud', 'done' => 'Tehtud', 'all' => 'Kõik'] as $value => $label)
-                <a href="{{ route('maintenance.index', array_filter(['state' => $value, 'kind' => $kind])) }}" class="mt-chip {{ $state === $value ? 'is-active' : '' }}">{{ $label }}</a>
+            @foreach($states as $value => $label)
+                <a href="{{ route('maintenance.index', ['state' => $value] + $query) }}" class="mt-chip {{ $filters['state'] === $value ? 'is-active' : '' }}">{{ $label }}</a>
             @endforeach
             <span class="mt-sep"></span>
-            <a href="{{ route('maintenance.index', ['state' => $state]) }}" class="mt-chip {{ isset(\App\Models\MaintenanceRequest::KINDS[$kind]) ? '' : 'is-active' }}">Kõik liigid</a>
+            <a href="{{ route('maintenance.index', \Illuminate\Support\Arr::except($query, 'kind')) }}" class="mt-chip {{ $filters['kind'] ? '' : 'is-active' }}">Kõik liigid</a>
             @foreach(\App\Models\MaintenanceRequest::KINDS as $value => $label)
-                <a href="{{ route('maintenance.index', ['state' => $state, 'kind' => $value]) }}" class="mt-chip {{ $kind === $value ? 'is-active' : '' }}">{{ \App\Models\MaintenanceRequest::KIND_ICONS[$value] ?? '' }} {{ $label }}</a>
+                <a href="{{ route('maintenance.index', ['kind' => $value] + $query) }}" class="mt-chip {{ $filters['kind'] === $value ? 'is-active' : '' }}">{{ \App\Models\MaintenanceRequest::KIND_ICONS[$value] ?? '' }} {{ $label }}</a>
             @endforeach
         </div>
+
+        <form method="get" action="{{ route('maintenance.index') }}" class="mt-report">
+            <input type="hidden" name="state" value="{{ $filters['state'] }}">
+            @if($filters['kind'])<input type="hidden" name="kind" value="{{ $filters['kind'] }}">@endif
+            <label for="mtAddress">Aadress <input id="mtAddress" type="search" name="address" value="{{ $filters['address'] }}" placeholder="nt Narva mnt 5"></label>
+            <label for="mtFrom">Alates <input id="mtFrom" type="date" name="from" value="{{ $filters['from'] }}"></label>
+            <label for="mtTo">Kuni <input id="mtTo" type="date" name="to" value="{{ $filters['to'] }}"></label>
+            <button type="submit" class="mt-chip">Näita</button>
+            @if($requests->total() > 0)
+                <span class="mt-sep"></span>
+                <a href="{{ route('maintenance.print', $query) }}" class="mt-chip" target="_blank">🖨 Aruanne PDF</a>
+                <a href="{{ route('maintenance.xlsx', $query) }}" class="mt-chip">📥 Excel</a>
+                <a href="{{ route('maintenance.xlsx', $query + ['photos' => 1]) }}" class="mt-chip">📥 Excel fotodega</a>
+            @endif
+        </form>
 
         @if($requests->isEmpty())
             <div class="mt-empty">Kirjeid pole</div>
@@ -84,7 +104,7 @@
                             <th>Kommentaar</th>
                             <th>Paigaldaja</th>
                             <th>Staatus</th>
-                            @if($isAdmin)<th></th>@endif
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -113,8 +133,9 @@
                                         Avatud
                                     @endif
                                 </td>
-                                @if($isAdmin)
-                                    <td class="mt-actions">
+                                <td class="mt-actions">
+                                    <a href="{{ route('maintenance.print', ['id' => $item->id]) }}" class="mt-btn" style="text-decoration: none;" target="_blank" title="Selle kirje aruanne">🖨 PDF</a>
+                                    @if($isAdmin)
                                         <form method="POST" action="{{ route('maintenance.done', $item->id) }}">
                                             @csrf
                                             <button type="submit" class="mt-btn">{{ $item->done_at ? 'Ava uuesti' : '✓ Tehtud' }}</button>
@@ -124,12 +145,12 @@
                                             @method('DELETE')
                                             <button type="submit" class="mt-btn mt-btn-danger">Kustuta</button>
                                         </form>
-                                    </td>
-                                @endif
+                                    @endif
+                                </td>
                             </tr>
                             @if($item->hasForm())
                                 <tr class="mt-form-row {{ $item->done_at ? 'is-done' : '' }}">
-                                    <td colspan="{{ $isAdmin ? 7 : 6 }}">
+                                    <td colspan="7">
                                         <details class="mt-form">
                                             <summary>Vaata andmeid ja pilte</summary>
                                             <div class="mt-form-body">

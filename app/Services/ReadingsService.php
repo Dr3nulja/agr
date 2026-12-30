@@ -340,13 +340,22 @@ class ReadingsService
         DB::transaction(function () use ($objectId, $device, $rowId, $date, $value, $user) {
             $row = $this->historyRow($objectId, $device, $rowId);
             $raw = $this->toRaw($value, $device);
+            $date = self::keepSeconds($row->date, $date);
+            $current = $this->currentRow($objectId, $device);
+            // До правки: после неё уже не узнать, из какой записи взяты месячные показания
+            $monthValues = $this->monthValuesFrom($objectId, $device, $row, $current);
 
             DB::table('mlog_' . $objectId)->where('id', $rowId)->update(['date' => $date, 'value' => $raw]);
 
             $this->log($objectId, $device['devid'], 'history_edit',
                 ['id' => $rowId, 'date' => $row->date, 'value' => $row->value],
                 ['id' => $rowId, 'date' => $date, 'value' => $raw], $user);
-            $this->refreshCurrentFromHistory($objectId, $device, $user);
+            $this->refreshCurrentFromHistory($objectId, $device, $user, $current !== null && $current->date === $row->date);
+
+            // Перенос записи в другой месяц месячные показания не меняет
+            if ($monthValues !== [] && $raw !== (int) $row->value && substr($date, 0, 7) === substr($row->date, 0, 7)) {
+                $this->updateMonthValues($objectId, $device, $current, array_fill_keys($monthValues, $raw), $user);
+            }
         });
     }
 
@@ -354,10 +363,13 @@ class ReadingsService
     {
         DB::transaction(function () use ($objectId, $device, $rowId, $user) {
             $row = $this->historyRow($objectId, $device, $rowId);
+            $current = $this->currentRow($objectId, $device);
 
             DB::table('mlog_' . $objectId)->where('id', $rowId)->delete();
 
             $this->log($objectId, $device['devid'], 'history_delete', ['id' => $rowId, 'date' => $row->date, 'value' => $row->value], null, $user);
+            // Удалили запись, из которой взято текущее показание, — берём предыдущую
+            $this->refreshCurrentFromHistory($objectId, $device, $user, $current !== null && $current->date === $row->date);
         });
     }
 
@@ -372,7 +384,7 @@ class ReadingsService
         DB::transaction(function () use ($table, $objectId, $device, $values, $user) {
             $old = DB::table($table)->where('devid', $device['devid'])->first();
             $new = [
-                'date' => $values['date'],
+                'date' => $old ? self::keepSeconds($old->date, $values['date']) : $values['date'],
                 'value' => $this->toRaw($values['value'], $device),
                 'mvalue' => $this->toRaw($values['mvalue'], $device),
                 'prevVal' => $this->toRaw($values['prev_value'], $device),
@@ -515,15 +527,86 @@ class ReadingsService
         return $row;
     }
 
+    private function currentRow(int $objectId, array $device): ?object
+    {
+        return DB::table('lastdata_' . $objectId)->where('devid', $device['devid'])->first();
+    }
+
     /**
-     * Текущее значение прибора = самая новая запись истории (как при импорте)
+     * Форма отдаёт время без секунд. Если минуту не меняли — оставляем исходное время:
+     * иначе запись становится старше текущего показания, и правка до него не доходит.
      */
-    private function refreshCurrentFromHistory(int $objectId, array $device, string $user): void
+    private static function keepSeconds(string $original, string $submitted): string
+    {
+        return substr($original, 0, 16) === substr($submitted, 0, 16) ? $original : $submitted;
+    }
+
+    /**
+     * Какие месячные показания (mvalue / prevVal) взяты из этой записи истории.
+     * По ним считают таблица объекта и отчёт по воде, поэтому правка записи должна дойти и до них.
+     * mvalue — последняя запись прошлого месяца (или текущего, если месяц уже закрыт),
+     * prevVal — последняя запись месяца перед ним. Не совпало значение — запись ни при чём.
+     *
+     * @return string[]
+     */
+    private function monthValuesFrom(int $objectId, array $device, object $row, ?object $current): array
+    {
+        if ($current === null) {
+            return [];
+        }
+
+        $lastOf = function (Carbon $month) use ($objectId, $device): ?object {
+            return DB::table('mlog_' . $objectId)
+                ->where('devid', $device['devid'])
+                ->where('date', '>=', $month->format('Y-m-d H:i:s'))
+                ->where('date', '<', $month->copy()->addMonth()->format('Y-m-d H:i:s'))
+                ->orderByDesc('date')
+                ->orderByDesc('id')
+                ->first();
+        };
+        $matches = fn (?object $entry, $value): bool => $entry !== null && $value !== null && (int) $entry->value === (int) $value;
+
+        $thisMonth = Carbon::parse($current->date)->startOfMonth();
+        foreach ([$thisMonth->copy()->subMonth(), $thisMonth] as $month) {
+            $end = $lastOf($month);
+            if (! $matches($end, $current->mvalue)) {
+                continue;
+            }
+            if ((int) $end->id === (int) $row->id) {
+                return ['mvalue'];
+            }
+            $start = $lastOf($month->copy()->subMonth());
+
+            return $matches($start, $current->prevVal) && (int) $start->id === (int) $row->id ? ['prevVal'] : [];
+        }
+
+        return [];
+    }
+
+    private function updateMonthValues(int $objectId, array $device, object $current, array $changes, string $user): void
+    {
+        $old = ['mvalue' => $current->mvalue, 'prevVal' => $current->prevVal];
+        $new = array_merge($old, $changes);
+
+        // Отдельными запросами: триггер ins_data_N при смене mvalue перезаписывает prevVal
+        foreach ($new as $column => $value) {
+            DB::table('lastdata_' . $objectId)->where('devid', $device['devid'])->update([$column => $value]);
+        }
+
+        $this->log($objectId, $device['devid'], 'current_edit', $old, $new, $user);
+    }
+
+    /**
+     * Текущее значение прибора = самая новая запись истории (как при импорте).
+     * $force — текущее значение было взято из изменённой / удалённой записи: берём новую последнюю,
+     * даже если она старше.
+     */
+    private function refreshCurrentFromHistory(int $objectId, array $device, string $user, bool $force = false): void
     {
         $latest = DB::table('mlog_' . $objectId)->where('devid', $device['devid'])->orderByDesc('date')->orderByDesc('id')->first();
-        $current = DB::table('lastdata_' . $objectId)->where('devid', $device['devid'])->first();
+        $current = $this->currentRow($objectId, $device);
 
-        if ($latest === null || ($current !== null && strtotime($current->date) > strtotime($latest->date))) {
+        if ($latest === null || (! $force && $current !== null && strtotime($current->date) > strtotime($latest->date))) {
             return;
         }
 
