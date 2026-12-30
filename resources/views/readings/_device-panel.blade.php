@@ -33,15 +33,16 @@
 <div class="rd-grid">
     <div class="{{ $box }}">
         <h3>📈 Näitude graafik</h3>
-        @include('partials.line-chart', [
-            'points' => array_map(fn ($row) => [$row['date'], $row['value']], array_reverse($history)),
-            'unit' => $unit,
-            'color' => $toneColor,
-            'label' => 'Seadme ' . $device['devid'] . ' näidud',
-        ])
-        @if(count($history) >= 200)
-            <p class="rd-muted" style="margin: 8px 0 0;">Viimased 200 näitu.</p>
-        @endif
+        {{-- Без скриптов остаётся простой график; readings._chart-script заменяет его на график с периодом и подсказкой --}}
+        <div class="rd-chart" data-unit="{{ $unit }}" data-color="{{ $toneColor }}" data-decimals="{{ $device['scale'] > 1 ? 3 : 0 }}"
+             data-points="{{ json_encode(array_map(fn ($row) => [$row['date'], $row['value']], $chartHistory)) }}">
+            @include('partials.line-chart', [
+                'points' => array_map(fn ($row) => [$row['date'], $row['value']], array_reverse($history)),
+                'unit' => $unit,
+                'color' => $toneColor,
+                'label' => 'Seadme ' . $device['devid'] . ' näidud',
+            ])
+        </div>
     </div>
 
     <div class="{{ $box }}">
@@ -136,6 +137,12 @@
         @if($history === [])
             <div class="rd-muted">Ajalugu puudub.</div>
         @else
+            <form method="get" action="{{ route('readings.history.xlsx', [$object->id, $device['devid']]) }}" class="rd-form" style="margin-bottom: 12px;">
+                <label class="rd-field"><span class="rd-label">Alates</span><input type="date" name="from" class="rd-input" style="width: 130px;"></label>
+                <label class="rd-field"><span class="rd-label">Kuni</span><input type="date" name="to" class="rd-input" style="width: 130px;"></label>
+                <button type="submit" class="rd-btn">📥 Excel</button>
+                <button type="submit" class="rd-btn" formaction="{{ route('readings.history.print', [$object->id, $device['devid']]) }}" formtarget="_blank">🖨 PDF</button>
+            </form>
             <div class="rd-history">
                 <table class="rd-dtable">
                     <thead><tr><th>Kuupäev</th><th>Näit</th><th></th></tr></thead>

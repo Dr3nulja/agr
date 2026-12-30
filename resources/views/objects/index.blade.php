@@ -540,8 +540,8 @@
 
                 <select name="dtype" class="filter-input" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem;">
                     <option value="">Kõik süsteemid</option>
-                    <option value="1" {{ request('dtype') == 1 ? 'selected' : '' }}>💧 Apator</option>
-                    <option value="2" {{ request('dtype') == 2 ? 'selected' : '' }}>🔥 Siemens</option>
+                    <option value="1" {{ request('dtype') == 1 ? 'selected' : '' }}>Apator</option>
+                    <option value="2" {{ request('dtype') == 2 ? 'selected' : '' }}>Siemens</option>
                     <option value="3" {{ request('dtype') == 3 ? 'selected' : '' }}>⚡ Elekter</option>
                     <option value="4" {{ request('dtype') == 4 ? 'selected' : '' }}>📡 LoRa</option>
                 </select>

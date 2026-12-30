@@ -1051,7 +1051,7 @@ class LegacyObjectsService
         $empty = [
             'address' => '', 'city' => '', 'month' => $month, 'payment' => $paymentAmount,
             'm2_cost' => 0.0, 'andur_cost' => 0.0, 'one_m2_price' => 0.0, 'one_pips_price' => 0.0,
-            'flats' => [], 'grand' => ['m2' => 0.0, 'm2_cost' => 0.0, 'sensor_cost' => 0.0, 'total' => 0.0],
+            'separate_sheets' => false, 'fee' => null, 'flats' => [], 'grand' => ['m2' => 0.0, 'm2_cost' => 0.0, 'sensor_cost' => 0.0, 'total' => 0.0],
         ];
 
         if (! Schema::hasTable('object_' . $objectId) || ! Schema::hasTable('heat_' . $objectId) || ! Schema::hasTable('flat_' . $objectId)) {
@@ -1127,6 +1127,10 @@ class LegacyObjectsService
         $totalM2 = (float) DB::table('flat_' . $objectId)->sum('size');
         $oneM2Price = $totalM2 > 0 ? $m2Cost / $totalM2 : 0.0;
 
+        // Lisatasu (arvestusteenus) — за каждый распределитель квартиры. Как в старой системе, она
+        // добавляется сверху только на листе квартиры и в распределение платежа (total) не входит.
+        $fee = $settings['lisamaksen'] ? $settings['lisamaks'] : null;
+
         $result = [];
         $grand = ['m2' => 0.0, 'm2_cost' => 0.0, 'sensor_cost' => 0.0, 'total' => 0.0];
 
@@ -1148,6 +1152,7 @@ class LegacyObjectsService
                 'm2_value' => $m2Value,
                 'sensor_value' => $sensorValue,
                 'total' => $total,
+                'fee_value' => count($flatDevices) * ($fee ?? 0),
             ];
         }
 
@@ -1160,6 +1165,9 @@ class LegacyObjectsService
             'andur_cost' => $andurCost,
             'one_m2_price' => $oneM2Price,
             'one_pips_price' => $onePipsPrice,
+            'm2_percent' => $m2Pct,
+            'separate_sheets' => $settings['eraldileht'],
+            'fee' => $fee,
             'flats' => $result,
             'grand' => $grand,
         ];

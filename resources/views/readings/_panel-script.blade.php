@@ -4,6 +4,7 @@
     Данные прибора грузятся только при раскрытии, формы в панели отправляются через fetch,
     после правки строка обновляется через opts.onUpdate(row, device, devidChanged) — без перезагрузки списка.
 --}}
+@include('readings._chart-script')
 <script>
     window.initDevicePanels = function (opts) {
         var body = opts.body;
@@ -67,6 +68,7 @@
                 .then(function (html) {
                     panel.innerHTML = html;
                     if (window.initDatePickers) window.initDatePickers(panel);
+                    window.initReadingCharts(panel);
                     if (message) showMessage(panel, message, false);
                 })
                 .catch(function (error) {
@@ -95,7 +97,8 @@
         body.addEventListener('submit', function (event) {
             var form = event.target;
             var panel = form.closest('.rd-panel');
-            if (!panel || event.defaultPrevented) return;
+            // GET-форма — выгрузка истории (Excel / PDF): обычная отправка, не fetch
+            if (!panel || event.defaultPrevented || form.method === 'get') return;
             event.preventDefault();
 
             var row = panel.closest('.rd-panel-row').previousElementSibling;

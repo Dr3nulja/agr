@@ -53,6 +53,8 @@ chown -R www-data:www-data storage bootstrap/cache
 - создаёт `maintenance_requests` — заявки «Hooldus» из приложения (`POST /insert_hooldus`,
   вкладка «Hooldus» на сайте). Без этой таблицы кнопка «Hooldus» в приложении 1.1 выдаёт ошибку.
 - создаёт `leak_alerts` — найденные утечки воды (вкладка «Lekked»).
+- создаёт `object_checks` и `object_check_readings` — что сдали при чеке. Без этих таблиц
+  страница объекта и чек выдают ошибку, поэтому после обновления сайта `migrate` обязателен.
 
 ### Утечки воды (≥ 5 м³ в сутки)
 

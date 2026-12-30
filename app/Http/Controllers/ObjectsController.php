@@ -116,7 +116,7 @@ class ObjectsController extends Controller
     {
         $data = $request->validate([
             'kuludm2' => ['required', 'integer', 'min:0'],
-            'lisamaks' => ['nullable', 'numeric'],
+            'lisamaks' => ['nullable', 'numeric', 'min:0'],
             'lisamaksen' => ['nullable'],
             'eraldileht' => ['nullable'],
             'ParamKulu' => ['nullable'],

@@ -14,6 +14,17 @@
     .rd-problem { color: oklch(0.5 0.17 30); }
     .rd-history { max-height: 640px; overflow-y: auto; }
     .rd-section + .rd-section { margin-top: 24px; }
+    .rd-chart { position: relative; }
+    .rd-chart-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    .rd-chart-bar button { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 0.82rem; cursor: pointer; }
+    .rd-chart-bar button:hover:not(:disabled) { border-color: var(--primary); }
+    .rd-chart-bar button:disabled { opacity: 0.4; cursor: default; }
+    .rd-chart-bar button[aria-pressed="true"] { background: var(--primary); border-color: transparent; color: white; }
+    .rd-chart-bar .rd-chart-month { min-width: 128px; }
+    .rd-chart-plot { position: relative; min-height: 120px; }
+    .rd-chart-plot svg { display: block; width: 100%; height: auto; touch-action: pan-y; outline-offset: 2px; }
+    .rd-chart-tip { position: absolute; top: 0; padding: 6px 10px; border-radius: 8px; background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: 0 4px 14px -4px oklch(0 0 0 / 0.25); font-size: 0.82rem; white-space: nowrap; pointer-events: none; }
+    .rd-chart-tip strong { display: block; font-size: 0.95rem; }
     .rd-replace { padding: 14px 16px; border-radius: 12px; border: 1px dashed oklch(0.75 0.1 65); background: oklch(0.98 0.02 75); }
     /* В раскрывающейся строке — без теней карточек, компактнее */
     .rd-panel .rd-grid { gap: 14px; margin-bottom: 14px; }

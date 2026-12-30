@@ -9,6 +9,7 @@ use App\Services\Legacy\LegacyObjectsService;
 use App\Services\Legacy\ObjectTablesProvisioner;
 use App\Mail\ObjectReportMail;
 use App\Services\ObjectCheckService;
+use App\Services\ReadingsService;
 use App\Services\ReportBuilder;
 use App\Services\SimCardService;
 use Illuminate\Database\QueryException;
@@ -23,7 +24,7 @@ class ObjectController extends Controller
     /**
      * Список всех объектов
      */
-    public function index(Request $request, LegacyObjectsService $legacyObjectsService)
+    public function index(Request $request, LegacyObjectsService $legacyObjectsService, ReadingsService $readings)
     {
         $query = AgrObject::query();
 
@@ -79,6 +80,7 @@ class ObjectController extends Controller
             $object->errors = $errorCounts['errors'] ?? 0;
             $object->water_errors = $errorCounts['water_errors'] ?? 0;
             $object->heat_errors = $errorCounts['heat_errors'] ?? 0;
+            $object->kinds = $readings->kinds((int) $object->id);
         }
 
         // Подгрузка при прокрутке: только строки таблицы и адрес следующей порции
@@ -245,7 +247,7 @@ class ObjectController extends Controller
     /**
      * Просмотр объекта
      */
-    public function show($item, LegacyObjectsService $legacyObjectsService, ObjectCheckService $checks)
+    public function show($item, LegacyObjectsService $legacyObjectsService, ObjectCheckService $checks, ReadingsService $readings)
     {
         $item = AgrObject::with('installData', 'csqLogs', 'tasks', 'simCards')->findOrFail($item);
         $devices = $legacyObjectsService->getDevices((int) $item->id, (int) $item->dtype);
@@ -267,6 +269,7 @@ class ObjectController extends Controller
             'model' => $item,
             'nextCheck' => $checks->nextStep($item),
             'nextCheckIsFinal' => $checks->nextIsFinal($item),
+            'checkHistory' => $readings->checks((int) $item->id),
         ]);
     }
 
@@ -344,7 +347,7 @@ class ObjectController extends Controller
     public function check(Request $request, $item, ObjectCheckService $checks)
     {
         $item = AgrObject::findOrFail($item);
-        $step = $checks->check($item);
+        $step = $checks->check($item, self::userName());
 
         if ($step === null) {
             return back()->with('error', 'Kõik andmed on juba esitatud');
@@ -409,11 +412,34 @@ class ObjectController extends Controller
             @unlink($path);
         }
 
-        $checks->check($item);
+        $checks->check($item, self::userName(), implode(', ', $emails));
         $this->logAction(sprintf('Sent %s report of object #%d to %s', $step, $item->id, implode(', ', $emails)));
 
         return redirect()->route('objects.show', $item)
             ->with('success', sprintf('Aruanne saadetud: %s. %s', implode(', ', $emails), self::checkMessage($item)));
+    }
+
+    /**
+     * Что сдали при этом чеке: сохранённые показания, а не текущие
+     */
+    public function showCheck($item, int $check, ReadingsService $readings)
+    {
+        $item = AgrObject::findOrFail($item);
+        $record = DB::table('object_checks')->where('object_id', $item->id)->where('id', $check)->first();
+        abort_if($record === null, 404);
+
+        return view('objects.check', [
+            'object' => $item,
+            'check' => $record,
+            'devices' => $readings->checkDevices($check),
+        ]);
+    }
+
+    private static function userName(): string
+    {
+        $user = session('user');
+
+        return (string) ($user->login ?? $user->name ?? '');
     }
 
     private static function afterCheck(Request $request, AgrObject $item)

@@ -45,3 +45,8 @@
 
     @include('readings._device-panel')
 @endsection
+
+@section('extra-scripts')
+    @include('readings._chart-script')
+    <script>window.initReadingCharts(document);</script>
+@endsection

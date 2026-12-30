@@ -50,9 +50,10 @@ class ObjectCheckService
     }
 
     /**
-     * Поставить следующий чек. Возвращает сданный шаг или null, если всё уже сдано.
+     * Поставить следующий чек и сохранить сданные показания (object_checks).
+     * Возвращает сданный шаг или null, если всё уже сдано. $sentTo — куда ушёл отчёт.
      */
-    public function check(AgrObject $object): ?string
+    public function check(AgrObject $object, string $user = '', ?string $sentTo = null): ?string
     {
         $step = $this->nextStep($object);
 
@@ -62,6 +63,7 @@ class ObjectCheckService
 
         $final = $this->nextIsFinal($object);
         $now = now();
+        $this->readings->saveCheck((int) $object->id, $step, $user, $sentTo);
 
         if ($step === self::STEP_WATER) {
             $object->water_checked_at = $now;

@@ -399,6 +399,77 @@ class ObjectChecksAndReadingsTest extends TestCase
         $this->assertEqualsWithDelta(30, $sheet->getCell('D6')->getValue(), 0.01);
     }
 
+    public function test_check_saves_submitted_readings(): void
+    {
+        $session = $this->admin();
+        $object = $this->object([1001 => ['1', 1], 2001 => ['1', 32]]);
+        foreach ([1001 => 13000, 2001 => 50] as $devid => $value) {
+            DB::table('lastdata_' . $object->id)->insert(['devid' => $devid, 'date' => '2026-09-30 23:00:00', 'value' => $value, 'mvalue' => $value, 'prevVal' => 10]);
+        }
+        $url = '/objects/' . $object->id;
+
+        $this->withSession($session)->post($url . '/check');
+        $this->withSession($session)->post($url . '/check');
+        $checks = DB::table('object_checks')->where('object_id', $object->id)->orderBy('id')->get();
+        $this->assertSame(['water', 'heat'], $checks->pluck('step')->all());
+        $this->assertSame('admin', $checks[0]->user);
+
+        // Новые данные и снятие чека сданное не меняют
+        DB::table('lastdata_' . $object->id)->update(['value' => 99000, 'mvalue' => 99000]);
+        $this->withSession($session)->post($url . '/uncheck');
+        $this->withSession($session)->get($url)->assertOk()->assertSee('Mida esitati')->assertSee('/checks/' . $checks[0]->id, false);
+        $this->withSession($session)->get($url . '/checks/' . $checks[0]->id)->assertOk()
+            ->assertSee('1001')->assertSee('13.000')->assertDontSee('2001')->assertDontSee('99.000');
+        $this->withSession($session)->get('/objects/' . $this->object()->id . '/checks/' . $checks[0]->id)->assertNotFound();
+    }
+
+    public function test_sent_report_remembers_recipients(): void
+    {
+        Mail::fake();
+        $object = $this->object([1001 => ['1', 1]], ['report_emails' => 'a@example.ee']);
+        $this->withSession($this->admin())->post('/objects/' . $object->id . '/send-report');
+        $this->assertSame('a@example.ee', DB::table('object_checks')->where('object_id', $object->id)->value('sent_to'));
+    }
+
+    public function test_device_history_export_has_address_and_no_logo(): void
+    {
+        $session = $this->admin();
+        $object = $this->object([1001 => ['5a', 1]]);
+        DB::table('mlog_' . $object->id)->insert([
+            ['devid' => 1001, 'date' => '2026-08-31 23:00:00', 'value' => 12500],
+            ['devid' => 1001, 'date' => '2026-09-30 23:00:00', 'value' => 13000],
+        ]);
+        $url = '/objects/' . $object->id . '/readings/1001/history';
+
+        $sheet = $this->downloadSheet($session, $url . '.xlsx');
+        $this->assertSame([$object->address . ', Tallinn', '5a'], [$sheet->getCell('B2')->getValue(), $sheet->getCell('B3')->getValue()]);
+        $this->assertCount(0, $sheet->getDrawingCollection());
+        $this->assertSame('30.09.2026 23:00', $sheet->getCell('A8')->getFormattedValue());
+        $this->assertEqualsWithDelta(13.0, $sheet->getCell('B8')->getValue(), 0.0001);
+        $this->assertEqualsWithDelta(12.5, $sheet->getCell('B9')->getValue(), 0.0001);
+
+        $this->withSession($session)->get($url . '/print?from=2026-09-01&to=2026-09-30')->assertOk()
+            ->assertSee($object->address)->assertSee('5a')->assertSee('13.000')->assertDontSee('12.500')->assertDontSee('<img', false);
+        $this->withSession($session)->get('/objects/' . $object->id . '/readings/1001/panel')->assertOk()
+            ->assertSee('history.xlsx', false)->assertSee('data-points', false);
+    }
+
+    public function test_object_list_shows_kinds_by_devices(): void
+    {
+        $both = $this->object([1001 => ['1', 1], 2001 => ['1', 32]], ['dtype' => 2]);
+        $water = $this->object([1001 => ['1', 1]], ['dtype' => 2]);
+        $session = $this->admin();
+        $row = fn (AgrObject $object) => $this->withSession($session)
+            ->get('/objects?search=' . urlencode($object->address), ['X-Requested-With' => 'XMLHttpRequest'])->json('html');
+
+        $both->update(['address' => 'Mõlemad 1']);
+        $water->update(['address' => 'Ainult vesi 1']);
+        $this->assertStringContainsString('title="Vesi">💧', $row($both));
+        $this->assertStringContainsString('title="Soojus">🔥', $row($both));
+        $this->assertStringContainsString('title="Vesi">💧', $row($water));
+        $this->assertStringNotContainsString('title="Soojus">🔥', $row($water));
+    }
+
     public function test_fixed_month_keeps_snapshot_after_later_changes(): void
     {
         $session = $this->admin();

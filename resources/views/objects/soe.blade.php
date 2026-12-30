@@ -54,7 +54,7 @@
                 </div>
 
                 <div class="field"><label for="kuludm2">m2 kulu</label><input id="kuludm2" name="kuludm2" type="number" min="0" value="{{ old('kuludm2', $settings['kuludm2']) }}"></div>
-                <div class="field"><label for="lisamaks">Lisatasu</label><input id="lisamaks" name="lisamaks" type="number" step="0.01" value="{{ old('lisamaks', $settings['lisamaks']) }}"></div>
+                <div class="field"><label for="lisamaks">Lisatasu ühe jaoturi kohta, €</label><input id="lisamaks" name="lisamaks" type="number" min="0" step="any" value="{{ old('lisamaks', $settings['lisamaks']) }}"></div>
 
                 <div class="field span-2">
                     <label>Valikud</label>
@@ -64,6 +64,7 @@
                         <label><input type="checkbox" name="ParamKulu" {{ old('ParamKulu', $settings['ParamKulu']) ? 'checked' : '' }}> Parameetri kulu</label>
                         <label><input type="checkbox" name="AlgLopp" {{ old('AlgLopp', $settings['AlgLopp']) ? 'checked' : '' }}> Algus-/lõppnäidu režiim</label>
                     </div>
+                    <p class="meta" style="margin: 0;">Lisatasu (jaoturite arv × tasu) lisandub korteri summale korteri lehel — selleks peab olema valitud ka „Eraldi leht“.</p>
                 </div>
 
                 <div class="field"><label>Käsk</label>

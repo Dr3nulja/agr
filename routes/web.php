@@ -61,6 +61,7 @@ Route::middleware(['check.session', 'log.action'])->group(function () {
     Route::get('/objects/{object}/edit', [ObjectController::class, 'edit'])->name('objects.edit')->middleware('admin.only');
     Route::put('/objects/{object}', [ObjectController::class, 'update'])->name('objects.update')->middleware('admin.only');
     Route::post('/objects/{object}/check', [ObjectController::class, 'check'])->name('objects.check')->middleware('admin.only');
+    Route::get('/objects/{object}/checks/{check}', [ObjectController::class, 'showCheck'])->name('objects.checks.show')->whereNumber('check');
     Route::post('/objects/{object}/uncheck', [ObjectController::class, 'uncheck'])->name('objects.uncheck')->middleware('admin.only');
     Route::post('/objects/{object}/send-report', [ObjectController::class, 'sendReport'])->name('objects.send-report')->middleware('admin.only');
 
@@ -70,6 +71,8 @@ Route::middleware(['check.session', 'log.action'])->group(function () {
     Route::get('/objects/{object}/readings/print', [ReadingsController::class, 'print'])->name('readings.print');
     Route::get('/objects/{object}/readings/{devid}', [ReadingsController::class, 'device'])->name('readings.device')->whereNumber('devid');
     Route::get('/objects/{object}/readings/{devid}/panel', [ReadingsController::class, 'panel'])->name('readings.panel')->whereNumber('devid');
+    Route::get('/objects/{object}/readings/{devid}/history.xlsx', [ReadingsController::class, 'historyXlsx'])->name('readings.history.xlsx')->whereNumber('devid');
+    Route::get('/objects/{object}/readings/{devid}/history/print', [ReadingsController::class, 'historyPrint'])->name('readings.history.print')->whereNumber('devid');
     Route::middleware('admin.only')->group(function () {
         Route::post('/objects/{object}/readings/fix-month', [ReadingsController::class, 'fixMonth'])->name('readings.fix-month');
         Route::post('/objects/{object}/readings/{devid}/history', [ReadingsController::class, 'storeHistory'])->name('readings.history.store')->whereNumber('devid');

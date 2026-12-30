@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Services\Legacy\LegacyObjectsService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -278,9 +279,9 @@ class ReadingsService
     }
 
     /**
-     * История прибора (mlog_N), новые сверху
+     * История прибора (mlog_N), новые сверху. $from / $to — дни 'Y-m-d' включительно.
      */
-    public function history(int $objectId, array $device, int $limit = 200): array
+    public function history(int $objectId, array $device, ?int $limit = 200, ?string $from = null, ?string $to = null): array
     {
         $corrected = DB::table('reading_corrections')
             ->where('object_id', $objectId)
@@ -293,9 +294,11 @@ class ReadingsService
 
         return DB::table('mlog_' . $objectId)
             ->where('devid', $device['devid'])
+            ->when($from, fn ($query) => $query->where('date', '>=', $from . ' 00:00:00'))
+            ->when($to, fn ($query) => $query->where('date', '<=', $to . ' 23:59:59'))
             ->orderByDesc('date')
             ->orderByDesc('id')
-            ->limit($limit)
+            ->when($limit, fn ($query) => $query->limit($limit))
             ->get(['id', 'date', 'value'])
             ->map(fn ($row) => [
                 'id' => (int) $row->id,
@@ -449,16 +452,9 @@ class ReadingsService
             DB::table('monthly_readings')->where('object_id', $objectId)->where('period', $period)->delete();
 
             foreach (array_chunk($devices, 500) as $chunk) {
-                DB::table('monthly_readings')->insert(array_map(fn ($device) => [
+                DB::table('monthly_readings')->insert(array_map(fn ($device) => $this->snapshotRow($device) + [
                     'object_id' => $objectId,
                     'period' => $period,
-                    'devid' => $device['devid'],
-                    'location' => $device['location'],
-                    'devtype' => $device['devtype'],
-                    'reading_date' => $device['date'],
-                    'value' => $this->toRaw($device['value'], $device),
-                    'mvalue' => $this->toRaw($device['mvalue'], $device),
-                    'prev_value' => $this->toRaw($device['prev_value'], $device),
                     'fixed_by' => $user,
                     'created_at' => $now,
                     'updated_at' => $now,
@@ -467,6 +463,65 @@ class ReadingsService
         });
 
         return count($devices);
+    }
+
+    /**
+     * Записать, что сдали при чеке: показания всех приборов этого вида на сейчас
+     */
+    public function saveCheck(int $objectId, string $kind, string $user, ?string $sentTo): void
+    {
+        // Нет приборов этого вида (например, электричество: там другие колонки) — сохраняем только сам чек
+        $devices = $this->kinds($objectId)[$kind] ? $this->devices($objectId, $kind) : [];
+
+        DB::transaction(function () use ($objectId, $kind, $user, $sentTo, $devices) {
+            $checkId = DB::table('object_checks')->insertGetId([
+                'object_id' => $objectId,
+                'step' => $kind,
+                'user' => $user,
+                'sent_to' => $sentTo,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            foreach (array_chunk($devices, 500) as $chunk) {
+                DB::table('object_check_readings')->insert(array_map(fn ($device) => $this->snapshotRow($device) + ['check_id' => $checkId], $chunk));
+            }
+        });
+    }
+
+    /**
+     * Чеки объекта, новые сверху
+     */
+    public function checks(int $objectId, int $limit = 24)
+    {
+        return DB::table('object_checks as C')
+            ->where('C.object_id', $objectId)
+            ->select('C.*')
+            ->selectSub(DB::table('object_check_readings as R')->whereColumn('R.check_id', 'C.id')->selectRaw('COUNT(*)'), 'devices')
+            ->latest('C.id')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * Сданные показания в том же виде, что devices()
+     */
+    public function checkDevices(int $checkId): array
+    {
+        return $this->snapshotDevices(DB::table('object_check_readings')->where('check_id', $checkId)->get());
+    }
+
+    private function snapshotRow(array $device): array
+    {
+        return [
+            'devid' => $device['devid'],
+            'location' => $device['location'],
+            'devtype' => $device['devtype'],
+            'reading_date' => $device['date'],
+            'value' => $this->toRaw($device['value'], $device),
+            'mvalue' => $this->toRaw($device['mvalue'], $device),
+            'prev_value' => $this->toRaw($device['prev_value'], $device),
+        ];
     }
 
     /**
@@ -488,11 +543,16 @@ class ReadingsService
      */
     public function fixedDevices(int $objectId, string $period, ?string $kind = null, string $location = ''): array
     {
-        return DB::table('monthly_readings')
+        return $this->snapshotDevices(DB::table('monthly_readings')
             ->where('object_id', $objectId)
             ->where('period', $period)
             ->when($location !== '', fn ($query) => $query->where('location', $location))
-            ->get()
+            ->get(), $kind);
+    }
+
+    private function snapshotDevices(Collection $rows, ?string $kind = null): array
+    {
+        return $rows
             ->map(function ($row) {
                 $devtype = (int) $row->devtype;
                 $scale = $this->legacy->deviceScale($devtype);

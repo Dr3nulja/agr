@@ -16,6 +16,8 @@ use Illuminate\Validation\Rule;
  */
 class ReadingsController extends Controller
 {
+    private const CHART_LIMIT = 3000;
+
     public function __construct(private ReadingsService $readings)
     {
     }
@@ -60,6 +62,47 @@ class ReadingsController extends Controller
         return view('readings.device', $this->deviceData($object, $devid) + [
             'back' => $request->query('back'),
         ]);
+    }
+
+    /**
+     * «Näitude ajalugu» прибора: Excel и печать / PDF. ?from=&to= — дни, без них — вся история
+     */
+    public function historyXlsx(Request $request, $object, int $devid, ReportBuilder $reports)
+    {
+        $data = $this->historyData($request, $object, $devid);
+        $spreadsheet = $reports->deviceHistory($data['object'], $data['device'], $data['history'], $data['from'], $data['to']);
+
+        return $reports->download($spreadsheet, 'Ajalugu_' . ReportBuilder::fileSafe(
+            $data['object']->address . ' krt ' . $data['device']['location'] . ' ' . $devid
+        ));
+    }
+
+    public function historyPrint(Request $request, $object, int $devid)
+    {
+        return view('readings.history-print', $this->historyData($request, $object, $devid));
+    }
+
+    private function historyData(Request $request, $object, int $devid): array
+    {
+        $validated = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $from = $validated['from'] ?? null;
+        $to = $validated['to'] ?? null;
+        if ($from && $to && $from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+        $object = AgrObject::findOrFail($object);
+        $device = $this->findDevice($object, $devid);
+
+        return [
+            'object' => $object,
+            'device' => $device,
+            'history' => $this->readings->history((int) $object->id, $device, null, $from, $to),
+            'from' => $from,
+            'to' => $to,
+        ];
     }
 
     /**
@@ -297,12 +340,15 @@ class ReadingsController extends Controller
     private function deviceData(AgrObject $object, int $devid): array
     {
         $device = $this->findDevice($object, $devid);
-        $history = $this->readings->history((int) $object->id, $device);
+        // Графику нужна история за прошлые месяцы, таблице хватает последних 200 записей
+        $chartHistory = $this->readings->history((int) $object->id, $device, self::CHART_LIMIT);
+        $history = array_slice($chartHistory, 0, 200);
 
         return [
             'object' => $object,
             'device' => $device,
             'history' => $history,
+            'chartHistory' => array_reverse($chartHistory),
             'problems' => $this->withLeaks(ReadingsService::problems($device, $history), (int) $object->id, $devid),
             'corrections' => $this->readings->corrections((int) $object->id, $devid),
         ];

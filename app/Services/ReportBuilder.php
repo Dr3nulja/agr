@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\AgrObject;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -185,6 +187,50 @@ class ReportBuilder
         foreach (range(5, max(5, count($headers))) as $column) {
             $sheet->getColumnDimensionByColumn($column)->setWidth(12);
         }
+
+        return $spreadsheet;
+    }
+
+    /**
+     * История показаний одного прибора: без логотипа, с адресом и квартирой
+     */
+    public function deviceHistory(AgrObject $object, array $device, array $history, ?string $from, ?string $to): Spreadsheet
+    {
+        [$spreadsheet, $sheet] = $this->newSheet();
+        $sheet->setTitle('Ajalugu');
+
+        $sheet->setCellValue('A1', 'Näitude ajalugu');
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(12);
+        $day = fn (?string $date) => $date ? date('d.m.Y', strtotime($date)) : '…';
+        $info = [
+            'Aadress' => trim(($object->address ?? '') . ', ' . ($object->City ?? ''), ', '),
+            'Korter' => $device['location'],
+            'Seadme nr' => $device['devid'] . ' (' . $device['type_label'] . ')',
+            'Periood' => $from || $to ? $day($from) . ' – ' . $day($to) : 'kogu ajalugu',
+        ];
+        $row = 2;
+        foreach ($info as $label => $value) {
+            $sheet->setCellValue('A' . $row, $label);
+            $sheet->setCellValueExplicit('B' . $row, (string) $value, DataType::TYPE_STRING);
+            $row++;
+        }
+
+        $header = ++$row;
+        $sheet->setCellValue('A' . $header, 'Kuupäev');
+        $sheet->setCellValue('B' . $header, $device['kind'] === ReadingsService::KIND_WATER ? 'Näit, m³' : 'Näit');
+        $sheet->getStyle('A' . $header . ':B' . $header)->getFont()->setBold(true);
+        foreach ($history as $entry) {
+            $row++;
+            $sheet->setCellValue('A' . $row, Date::PHPToExcel($entry['date']));
+            $sheet->setCellValue('B' . $row, $entry['value']);
+        }
+        if ($row > $header) {
+            $sheet->getStyle('A' . ($header + 1) . ':A' . $row)->getNumberFormat()->setFormatCode('dd.mm.yyyy hh:mm');
+            $sheet->getStyle('A' . ($header + 1) . ':A' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+            $sheet->getStyle('B' . ($header + 1) . ':B' . $row)->getNumberFormat()->setFormatCode($device['scale'] > 1 ? '0.000' : '0');
+        }
+        $sheet->getStyle('A' . $header . ':B' . $row)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        self::setWidths($sheet, ['A' => 20, 'B' => 32]);
 
         return $spreadsheet;
     }

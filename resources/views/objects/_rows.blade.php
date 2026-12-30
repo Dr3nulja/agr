@@ -14,8 +14,11 @@
         </td>
         <td class="company-cell">{{ \App\Models\AgrObject::companyDisplayName($object->Company) }}</td>
         <td class="system-cell">
-            @if($object->dtype == 1) 💧 Apator
-            @elseif($object->dtype == 2) 🔥 Siemens
+            {{-- Капля / огонь — по приборам, которые реально стоят в доме, а не по марке --}}
+            @if($object->kinds['water'])<span title="Vesi">💧</span>@endif
+            @if($object->kinds['heat'])<span title="Soojus">🔥</span>@endif
+            @if($object->dtype == 1) Apator
+            @elseif($object->dtype == 2) Siemens
             @elseif($object->dtype == 3) ⚡ Elekter
             @elseif($object->dtype == 4) 📡 LoRa
             @else {{ $object->dtype }} @endif

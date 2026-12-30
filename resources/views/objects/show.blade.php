@@ -493,6 +493,17 @@
                 </div>
             @endif
         </div>
+        @if($checkHistory->isNotEmpty())
+            <div style="margin-top: 16px; font-size: 0.9rem;">
+                <div style="color: var(--text-muted); margin-bottom: 6px;">Mida esitati:</div>
+                @foreach($checkHistory as $check)
+                    <div style="padding: 4px 0;">
+                        <a href="{{ route('objects.checks.show', [$object['id'], $check->id]) }}" style="color: var(--primary);">{{ $check->step === 'heat' ? '🔥 Soojus' : '💧 Vesi' }} {{ date('d.m.Y H:i', strtotime($check->created_at)) }}</a>
+                        <span style="color: var(--text-muted);">· {{ $check->devices }} seadet{{ $check->user ? ' · ' . $check->user : '' }}{{ $check->sent_to ? ' · 📧 ' . $check->sent_to : '' }}</span>
+                    </div>
+                @endforeach
+            </div>
+        @endif
         </div>
     </section>
 
