@@ -53,8 +53,8 @@
                     }
                     return list;
                 }
-                // Числа месяца 1…31 — под серединой дня
-                var narrow = plot.clientWidth < 480 ? 3 : 1;
+                // Числа месяца 1…31 — под серединой дня; если не помещаются, через одно или два
+                var narrow = W < 480 ? 3 : (W < 720 ? 2 : 1);
                 for (d = new Date(from), i = 0; d < to; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), i++) {
                     if (mode !== '7' && mode !== '10' && i % narrow) continue;
                     list.push([new Date(d.getTime() + DAY / 2), mode === 'month' ? String(d.getDate()) : (mode === '30' ? String(d.getDate()) : two(d.getDate()) + '.' + two(d.getMonth() + 1))]);
